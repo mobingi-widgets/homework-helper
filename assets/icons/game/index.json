@@ -180,6 +180,22 @@
     {
       "id": "vanguardbreach",
       "label": "뱅가드 브리치"
+    },
+    {
+      "id": "blacklump",
+      "label": "검은 덩어리"
+    },
+    {
+      "id": "missionboard",
+      "label": "임무 게시판"
+    },
+    {
+      "id": "house",
+      "label": "집"
+    },
+    {
+      "id": "townhall",
+      "label": "관청"
     }
   ]
 }

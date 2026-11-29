@@ -157,6 +157,7 @@ function create(o) {
     d.progress = d.progress && typeof d.progress === 'object' ? d.progress : {};
     d.looks = d.looks && typeof d.looks === 'object' ? d.looks : {};
     if (!d.chars.length) d.chars = fresh().chars;
+    if (refreshVariants() && !readOnly) made = true;
     if (made) { try { save(); } catch { /* not fatal: the next change tries again */ } }
     return d;
   }
@@ -197,18 +198,47 @@ function create(o) {
   };
 
   // ------------------------------------------------------------------ tasks
-  // a task by id: the app's (builtin), the user's, or null (a default one no longer offered, or nothing)
+  // 메모 변형 (user 2026-11-30: "레이드 - 화이트 서큐버스" - an app task with a memo of the user's): a custom entry with
+  // base = the app task's id. Its name, type, kind, goal and due follow the app task (a newer presets edition changes them
+  // too); the user's are its memo, icon and colour. A snapshot of the app task is kept in the entry: if a later edition
+  // drops the app task, the variant still shows as it last was - greyed (retired), like the app task's own placements.
+  const VARIANT_FROM_BASE = ['name', 'type', 'kind', 'goal', 'due'];
+  function baseFields(b) {
+    const out = { name: b.name, type: b.type, kind: b.kind === 'count' ? 'count' : 'check', due: b.due || null };
+    if (out.kind === 'count') out.goal = b.goal;
+    return out;
+  }
+  // -> whether a snapshot changed (load saves it then)
+  function refreshVariants() {
+    let changed = false;
+    for (const v of d.custom) {
+      if (!v.base || !byPreset.has(v.base)) continue;
+      const f = baseFields(byPreset.get(v.base));
+      for (const k of VARIANT_FROM_BASE) {
+        if ((v[k] == null ? null : v[k]) !== (f[k] == null ? null : f[k])) { changed = true; if (f[k] == null) delete v[k]; else v[k] = f[k]; }
+      }
+    }
+    return changed;
+  }
+  // a task by id: the app's (builtin), the user's (a 메모 변형: its app task's fields + its memo), or null (a default one
+  // no longer offered, or nothing)
   function rawTask(id) {
     if (byPreset.has(id)) return byPreset.get(id);
-    return data().custom.find((t) => t.id === id) || null;
+    const c = data().custom.find((t) => t.id === id) || null;
+    if (!c || !c.base) return c;
+    const b = byPreset.get(c.base);
+    if (!b) return { ...c, variant: true, retired: true };
+    return { ...c, ...baseFields(b), memo: c.memo || null, icon: c.icon || b.icon || null, color: b.color || null, variant: true };
   }
   // with its look: the icon and colour the user chose (any task, the app's too - user 2026-11-30: only how it looks),
-  // else the task's own icon (presets.json) and the text colour
+  // else the task's own (presets.json: an icon, and since edition 3 a first colour by kind). A colour picked as 기본 (the
+  // text colour) over a task that has one of its own is kept as 'none' - so a later edition's colour does not come back.
   function task(id) {
     const t = rawTask(id);
     if (!t) return null;
     const l = data().looks[id] || {};
-    return { ...t, builtin: !!t.builtin, icon: 'icon' in l ? l.icon : t.icon || null, color: l.color || null };
+    const color = l.color === 'none' ? null : l.color || t.color || null;
+    return { ...t, builtin: !!t.builtin, icon: 'icon' in l ? l.icon : t.icon || null, color };
   }
   function catalog() {
     return [...presets.items.map((i) => task(i.id)), ...data().custom.map((t) => task(t.id))];
@@ -219,10 +249,13 @@ function create(o) {
     const all = data();
     const l = { ...(all.looks[id] || {}) };
     if (look && 'icon' in look) l.icon = typeof look.icon === 'string' && ICON_ID.test(look.icon) ? look.icon : null;
-    if (look && 'color' in look) l.color = COLORS.includes(look.color) ? look.color : null;
-    if (!l.color) delete l.color;
-    const own = rawTask(id).icon || null;
-    if ('icon' in l && l.icon === own) delete l.icon;          // back to the task's own: nothing to keep
+    const own = rawTask(id);
+    if (look && 'color' in look) {
+      const c = COLORS.includes(look.color) ? look.color : null;
+      if (c === (own.color || null)) delete l.color;            // the task's own: nothing to keep
+      else l.color = c || 'none';                               // (기본 over a task's own colour: kept as a choice)
+    }
+    if ('icon' in l && l.icon === (own.icon || null)) delete l.icon;          // back to the task's own: nothing to keep
     if (Object.keys(l).length) all.looks[id] = l; else delete all.looks[id];
     return done();
   }
@@ -250,6 +283,10 @@ function create(o) {
     if (isDefault(id)) return fail('기본 숙제는 고칠 수 없습니다 — 내 숙제로 복제해서 쓰세요');
     const t = data().custom.find((x) => x.id === id);
     if (!t) return fail('없는 숙제');
+    if (t.base) {                     // a 메모 변형: the memo is all that is its own
+      if (f && 'memo' in f) t.memo = clean(f.memo, MEMO_MAX) || null;
+      return done({ id });
+    }
     const c = checkFields(f || {}, t);
     if (c.why) return fail(c.why);
     // 수량형 <-> 수행형 (user 2026-11-30): progress is one integer either way; done stays done, undone stays undone
@@ -283,11 +320,26 @@ function create(o) {
   function cloneTask(id) {
     const t = task(id);
     if (!t) return fail('없는 숙제');
+    if (t.variant && !t.retired) return addVariant(t.base, t.memo, { icon: t.icon, color: t.color });
     const c = { id: `custom-${crypto.randomUUID()}`, name: clean(`${t.name}`, NAME_MAX), type: t.type, kind: t.kind,
       ...(t.kind === 'count' ? { goal: t.goal } : {}), due: t.due || null, memo: t.memo || null, ...(t.icon ? { icon: t.icon } : {}), from: id };
     data().custom.push(c);
     if (t.color) data().looks[c.id] = { color: t.color };
     return done({ id: c.id });
+  }
+
+  // 메모 붙여 복제: a new custom id on an app task, with a memo; the look starts as the app task's (or `look`)
+  function addVariant(baseId, memo, look) {
+    const b = byPreset.get(baseId);
+    if (!b) return fail('기본 숙제에만 메모를 붙여 복제할 수 있습니다');
+    const v = { id: `custom-${crypto.randomUUID()}`, base: baseId, ...baseFields(b), memo: clean(memo, MEMO_MAX) || null };
+    data().custom.push(v);
+    const from = look || task(baseId);
+    const l = {};
+    if (from && from.icon && from.icon !== (b.icon || null)) l.icon = from.icon;
+    if (from && (from.color || null) !== (b.color || null)) l.color = from.color || 'none';
+    if (Object.keys(l).length) data().looks[v.id] = l;
+    return done({ id: v.id });
   }
 
   // ------------------------------------------------------------- characters
@@ -434,7 +486,7 @@ function create(o) {
   }
   function setCount(cid, id, n) {
     const t = task(id);
-    if (!t) return fail('더 이상 제공하지 않는 숙제');
+    if (!t || t.retired) return fail('더 이상 제공하지 않는 숙제');
     if (!listOf(cid).some((e) => e.id === id)) return fail('목록에 없음');
     const max = t.kind === 'count' ? t.goal : 1;
     const v = Math.max(0, Math.min(max, Math.round(Number(n) || 0)));
@@ -456,7 +508,7 @@ function create(o) {
       const goal = t ? (t.kind === 'count' ? t.goal : 1) : 1;
       const n = t ? Math.min(goal, count(cid, e.id)) : 0;
       const left = t && t.due ? daysLeft(t.due, t0) : null;
-      return { id: e.id, level: e.level, gone: !t, name: t ? t.name : '더 이상 제공 안 함', type: t ? t.type : null, kind: t ? t.kind : 'check',
+      return { id: e.id, level: e.level, gone: !t || !!t.retired, name: t ? t.name : '더 이상 제공 안 함', variant: !!(t && t.variant), type: t ? t.type : null, kind: t ? t.kind : 'check',
         goal, n, done: !!t && n >= goal, memo: t ? t.memo || null : null, due: t ? t.due || null : null, left, past: left != null && left < 0, builtin: !!(t && t.builtin),
         icon: t ? t.icon : null, color: t ? t.color : null, pct: t ? Math.min(1, n / goal) : 0 };
     });
@@ -475,7 +527,7 @@ function create(o) {
     };
   }
 
-  return { load, save, data, view, rows, task, catalog, readOnly: () => readOnly, migrated: () => migrated, addTask, editTask, removeTask, cloneTask, setLook,
+  return { load, save, data, view, rows, task, catalog, readOnly: () => readOnly, migrated: () => migrated, addTask, addVariant, editTask, removeTask, cloneTask, setLook,
     addChar, renameChar, removeChar, moveChar, place, unplace, unplaceMany, moveMany, paste, setLevel, setLevelMany, exportData, importData, count, setCount, toggle, bump };
 }
 

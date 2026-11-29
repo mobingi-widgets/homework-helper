@@ -173,7 +173,7 @@ app.whenReady().then(async () => {
     await js("(() => { const q = document.getElementById('q'); q.value = '던전'; q.dispatchEvent(new Event('input')); })()");
     await settle();
     const found = await js("[...document.querySelectorAll('#cats .item .nm')].map((e) => e.textContent)");
-    t.check('the name search', found.length === 2 && found.every((n) => /던전/.test(n)), JSON.stringify(found));
+    t.check('the name search (던전, 심층 던전 (일일), 심층 던전 (주간))', found.length === 3 && found.every((n) => /던전/.test(n)), JSON.stringify(found));
     await js("(() => { const q = document.getElementById('q'); q.value = ''; q.dispatchEvent(new Event('input')); })()");
 
     // ------------------------------------------------------ the form
@@ -201,6 +201,40 @@ app.whenReady().then(async () => {
     await js("document.querySelector('#form [data-save]').click()");
     await settle();
     t.check('...saved: the look only', store.task(P['레이드']).icon === 'nightmare' && store.task(P['레이드']).name === '레이드');
+
+    // ------------------------------------------------------ 메모 붙여 복제
+    const menuApi = load(path.join(SRC, 'main.js'), ['catMenuItems'], { store }).api;
+    const ctx = require(path.join(SRC, 'shared', 'ctxmenu.js'));
+    const items = menuApi.catMenuItems(cfg.char, P['연금술']);
+    t.check('an app task\'s menu: 메모 붙여 복제 (and 내 숙제로 복제)', items.some((x) => x.id === 'variant' && x.label === '메모 붙여 복제') && items.some((x) => x.id === 'clone'));
+    fs.writeFileSync(path.join(out, 'menu.png'), await ctx.shot({ items, zoom: 1 }));
+    await js(`window.__hhe.openForm(null, ${JSON.stringify(P['연금술'])})`);
+    await settle();
+    t.check('the form: the app task\'s name / type / goal locked, the memo free and first', await js(`(() => { const f = document.getElementById('form');
+      return f.querySelector('input[name=name]').disabled && f.querySelector('select').disabled && !f.querySelector('input[name=memo]').disabled
+        && document.activeElement === f.querySelector('input[name=memo]') && /메모 붙여 복제/.test(f.textContent); })()`));
+    await js("document.querySelector('#form [data-save]').click()");
+    await settle();
+    t.check('...no memo: asked for one', /메모를 적어/.test(await js("document.getElementById('form').textContent")));
+    await js("(() => { const m = document.querySelector('#form input[name=memo]'); m.value = '성능 주입'; m.dispatchEvent(new Event('input')); })()");
+    await js("document.querySelector('#form [data-save]').click()");
+    await settle();
+    const variant = store.catalog().find((x) => x.variant && x.memo === '성능 주입');
+    t.check('...saved: a variant of 연금술, put in the list beside 연금술 itself', variant && variant.base === P['연금술'] && store.rows(cfg.char).some((r) => r.id === variant.id)
+      && store.rows(cfg.char).some((r) => r.id === P['연금술']));
+    // (the user's own use: 연금술 - 성능 주입 / 보석 합성 / 룬 합성)
+    for (const m of ['보석 합성', '룬 합성']) store.place(cfg.char, store.addVariant(P['연금술'], m).id);
+    view();
+    await settle();
+    const shown = await js(`[...document.querySelectorAll('#list .item')].filter((r) => r.querySelector('.nm').textContent === '연금술').map((r) => r.querySelector('.memo').textContent)`);
+    t.check('...shown "연금술 - 성능 주입" (· 보석 합성 · 룬 합성, and 연금술 alone)', shown.includes(' - 성능 주입') && shown.includes(' - 보석 합성') && shown.includes(' - 룬 합성')
+      && shown.includes(''), JSON.stringify(shown));
+    await js("(() => { const q = document.getElementById('q'); q.value = '합성'; q.dispatchEvent(new Event('input')); })()");
+    await settle();
+    const hits = await js("[...document.querySelectorAll('#cats .item')].map((r) => r.querySelector('.nm').textContent + r.querySelector('.memo').textContent)");
+    t.check('the name search finds the memo', hits.length === 2 && hits.includes('연금술 - 보석 합성') && hits.includes('연금술 - 룬 합성'), JSON.stringify(hits));
+    await shot('variant');
+    await js("(() => { const q = document.getElementById('q'); q.value = ''; q.dispatchEvent(new Event('input')); })()");
 
     // ------------------------------------------------------ chips: +, rename, order
     await js("document.querySelector('.chip.add').click()");

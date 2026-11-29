@@ -91,3 +91,23 @@ button:disabled { opacity: .4; }
 #right.forming #cats { display: none; }
 #right.forming .form { max-height: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-bottom: 0; }
 .form .btns { margin-top: auto; padding-top: 6px; }
+
+/* "name - memo" (user 2026-11-30): the name whole, the memo dimmer and cut first; the memo span takes the room between */
+.item .nm { flex: 0 1 auto; max-width: 70%; }
+.item .memo { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .6; font-weight: 400; color: var(--c, inherit); }
+
+/* fixed cells (user report 2026-11-30, the same rule as the overlay): the type badge as wide as its longest word, the
+   icon kept when there is none, the goal and the due date right-aligned in their own widths */
+.item .ty { width: 26px; min-width: 0; padding: 0; }
+.item .gi { width: 15px; height: 15px; }
+.gi.none { visibility: hidden; }
+.item .meta { min-width: 30px; text-align: right; }
+
+/* the type badges filled by type (user 2026-11-30: 일간 green, 주간 orange, 목표 yellow - 일간 / 주간 / 이벤트 told apart at a
+   glance; the events' pink is our choice, to be confirmed - one constant). Dark text on them; a done row dims them too. */
+:root { --ty-daily: #6fd38a; --ty-weekly: #ff9a3c; --ty-event: #ff8fc8; --ty-goal: #ffd34a; --ty-ink: #16181d; }
+.ty.t-daily { background: var(--ty-daily); color: var(--ty-ink); }
+.ty.t-weekly { background: var(--ty-weekly); color: var(--ty-ink); }
+.ty.t-event-weekly, .ty.t-event { background: var(--ty-event); color: var(--ty-ink); }
+.ty.t-goal { background: var(--ty-goal); color: var(--ty-ink); }
+.ty { text-shadow: none; font-weight: 700; }

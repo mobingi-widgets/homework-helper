@@ -12,6 +12,10 @@ let V = null;                 // the last view
 let charId = null;
 let leftOnly = false;
 let group = 'all';            // 모아보기: all | weekly (주간 + 이벤트(주간)) | daily - every tab
+// 잠금 때 짧게 (user 2026-11-30): while locked, only the first SHORT_N 필수 not done yet (the picked character and 모아보기,
+// in list order) - no header, no 모아보기 buttons, no reset line (main.js windowState short)
+const SHORT_N = 3;
+let short = false;
 const GROUP_NAME = { all: '모두', weekly: '주간', daily: '일일' };
 const inGroup = (type, g) => g === 'all' || (g === 'daily' ? type === 'daily' : type === 'weekly' || type === 'event-weekly');
 const progText = (p) => (!p || !p.total ? '필수 숙제 없음' : `필수 ${p.total}개 중 ${p.done}개 완료`);
@@ -83,10 +87,11 @@ function rowTip(r) {
   if (reset) rows.push(['초기화', `${kst(reset)} (${inText(reset - V.now)} 뒤)`]);
   if (r.level !== 'must') rows.push(['표시', LEVEL[r.level]]);
   if (r.icon && iconLabel(r.icon)) rows.push(['아이콘', iconLabel(r.icon)]);
-  return { title: r.name, sub: r.builtin ? '기본 숙제' : '내 숙제', rows, ...(r.memo ? { note: r.memo } : {}),
+  return { title: r.name, sub: r.builtin ? '기본 숙제' : r.variant ? '기본 숙제 + 메모' : '내 숙제', rows, ...(r.memo ? { note: r.memo } : {}),
     lines: r.kind === 'count' ? ['클릭: +1 · −: 하나 빼기 · 오른쪽 클릭: 메뉴'] : ['클릭: 했음/안 했음 · 오른쪽 클릭: 메뉴'] };
 }
 
+let withDue = false;          // (drawList: some row shown has a due date - the column is there on every row)
 function rowEl(r) {
   const d = el('div', 'row hit tipm');
   d.dataset.id = r.id;
@@ -103,17 +108,21 @@ function rowEl(r) {
     m.dataset.minus = '1';
     d.append(m);
   } else d.append(el('span', 'box'));
-  if (r.type) d.append(el('span', 'ty', TY[r.type]));
-  if (r.icon) d.append(iconEl(r.icon));
+  // fixed cells (user report 2026-11-30, rows were off by a pixel or two): the control, the type badge, the icon -
+  // there even when empty - then the name; on the right the due date (when any row in the list has one) and the count
+  d.append(el('span', `ty${r.type ? ` t-${r.type}` : ''}`, r.type ? TY[r.type] : ''));
+  d.append(r.icon ? iconEl(r.icon) : el('span', 'gi none'));
   d.append(el('span', 'nm', r.name));
-  if (r.due) d.append(el('span', 'due num', dueText(r)));
-  if (r.kind === 'count' && !r.gone) d.append(el('span', 'cnt num', `${r.n}/${r.goal}`));
+  d.append(el('span', 'memo', r.memo && !r.builtin ? ` - ${r.memo}` : ''));   // (an app task's memo is its tooltip only)     // "레이드 - 화이트 서큐버스": dimmer, cut first (always there: it takes the room)
+  if (withDue) d.append(el('span', 'due num', r.due ? dueText(r) : ''));
+  d.append(el('span', 'cnt num', r.kind === 'count' && !r.gone ? `${r.n}/${r.goal}` : ''));
   d.tipModel = rowTip(r);
   return d;
 }
 
 function visibleRows() {
   const rows = curRows().filter((r) => r.gone || inGroup(r.type, group));
+  if (short) return rows.filter((r) => r.level === 'must' && !r.gone && !r.done && !r.past).slice(0, SHORT_N);
   return rows.filter((r) => r.level !== 'skip' && !(leftOnly && (r.done || r.past)));
 }
 
@@ -121,10 +130,12 @@ function drawList() {
   const list = $('list');
   list.replaceChildren();
   const rows = visibleRows();
+  withDue = rows.some((r) => r.due);
   for (const r of rows) list.append(rowEl(r));
   if (!rows.length) {
     const all = curRows();
-    const text = !all.length ? '숙제가 없습니다 — ✎ 숙제 편집에서 넣기'
+    // (짧게 with nothing left: one dim line stays - an empty window would lose where the lock is)
+    const text = short ? '남은 숙제 없음' : !all.length ? '숙제가 없습니다 — ✎ 숙제 편집에서 넣기'
       : leftOnly ? '오늘 남은 숙제 없음' : '보이는 숙제 없음';
     list.append(el('div', 'empty', text));
   }
@@ -303,6 +314,7 @@ function tipFor(t) {
     ui('tip', { model: t.tipModel, rect: { x: r.left, y: r.top, w: r.width, h: r.height } });
   }, 40);
 }
+window.__short = () => short;     // tests
 window.__tipTest = (sel2) => {
   const e = document.querySelector(sel2);
   if (!e || !e.tipModel) return false;
@@ -489,6 +501,7 @@ window.hh.onFeed((d) => {
     placeBubble();
     if (d.width) setWidthTip(d.width, d.defWidth);
     if (d.text) { document.documentElement.style.setProperty('--text', String(d.text / 100)); fitList(); placeBubble(); }
+    if (!!d.short !== short) { short = !!d.short; document.body.classList.toggle('short', short); if (V) drawList(); }
   } else if (d.type === 'width') {
     const lab = $('wlabel');
     lab.textContent = `너비 ${d.width}px`;

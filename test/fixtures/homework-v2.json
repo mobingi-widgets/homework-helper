@@ -1,0 +1,150 @@
+{
+ "version": 2,
+ "chars": [
+  {
+   "id": "char-d5aa99b5-c920-4cfb-b2b2-56ebf91dadeb",
+   "name": "본캐"
+  },
+  {
+   "id": "char-105ad546-6578-42bb-afcf-abff57f356b7",
+   "name": "부캐"
+  },
+  {
+   "id": "char-d634f978-a6f9-43fc-a0ac-6492f1bde4c2",
+   "name": "부캐2"
+  }
+ ],
+ "custom": [
+  {
+   "id": "custom-1a209e34-1b1a-43ea-ba37-1f813940c291",
+   "name": "은동전 모두 쓰기",
+   "type": "daily",
+   "kind": "check",
+   "due": null,
+   "memo": "상점"
+  },
+  {
+   "id": "custom-63297a69-e822-4937-aa6d-09fbb2fd1cfb",
+   "name": "납품",
+   "type": "weekly",
+   "kind": "count",
+   "goal": 5,
+   "due": null,
+   "memo": null
+  }
+ ],
+ "lists": {
+  "char-d5aa99b5-c920-4cfb-b2b2-56ebf91dadeb": [
+   {
+    "id": "default-93c22926-b142-4877-93ea-eee12f398879",
+    "level": "must"
+   },
+   {
+    "id": "default-3aa181da-396b-4ac8-8e9f-cfd631dc432b",
+    "level": "must"
+   },
+   {
+    "id": "default-070aa794-e490-4108-bbe0-0d59994389c8",
+    "level": "must"
+   },
+   {
+    "id": "default-889916b6-c39e-46d5-bfc1-f9953abf3d16",
+    "level": "must"
+   },
+   {
+    "id": "default-2a974c23-509e-4856-98bc-0fd67bbc9a2e",
+    "level": "must"
+   },
+   {
+    "id": "default-47993ff1-7d16-413d-9bc2-951f97c4b373",
+    "level": "must"
+   },
+   {
+    "id": "default-7d59a2f0-8784-43f3-8bc3-e8eb634f90c8",
+    "level": "want"
+   },
+   {
+    "id": "custom-1a209e34-1b1a-43ea-ba37-1f813940c291",
+    "level": "must"
+   },
+   {
+    "id": "custom-63297a69-e822-4937-aa6d-09fbb2fd1cfb",
+    "level": "must"
+   }
+  ],
+  "char-105ad546-6578-42bb-afcf-abff57f356b7": [
+   {
+    "id": "default-070aa794-e490-4108-bbe0-0d59994389c8",
+    "level": "must"
+   },
+   {
+    "id": "default-2a974c23-509e-4856-98bc-0fd67bbc9a2e",
+    "level": "must"
+   }
+  ],
+  "char-d634f978-a6f9-43fc-a0ac-6492f1bde4c2": []
+ },
+ "progress": {
+  "char-d5aa99b5-c920-4cfb-b2b2-56ebf91dadeb": {
+   "default-93c22926-b142-4877-93ea-eee12f398879": {
+    "n": 1,
+    "at": 1795986000000,
+    "k": "check",
+    "g": 1
+   },
+   "default-3aa181da-396b-4ac8-8e9f-cfd631dc432b": {
+    "n": 2,
+    "at": 1795986000000,
+    "k": "count",
+    "g": 3
+   },
+   "default-070aa794-e490-4108-bbe0-0d59994389c8": {
+    "n": 1,
+    "at": 1795986000000,
+    "k": "check",
+    "g": 1
+   },
+   "default-889916b6-c39e-46d5-bfc1-f9953abf3d16": {
+    "n": 1,
+    "at": 1795986000000,
+    "k": "count",
+    "g": 7
+   },
+   "default-2a974c23-509e-4856-98bc-0fd67bbc9a2e": {
+    "n": 1,
+    "at": 1795986000000,
+    "k": "check",
+    "g": 1
+   },
+   "custom-63297a69-e822-4937-aa6d-09fbb2fd1cfb": {
+    "n": 4,
+    "at": 1795986000000,
+    "k": "count",
+    "g": 5
+   },
+   "custom-1a209e34-1b1a-43ea-ba37-1f813940c291": {
+    "n": 1,
+    "at": 1795986000000,
+    "k": "check",
+    "g": 1
+   }
+  },
+  "char-105ad546-6578-42bb-afcf-abff57f356b7": {
+   "default-2a974c23-509e-4856-98bc-0fd67bbc9a2e": {
+    "n": 1,
+    "at": 1795986000000,
+    "k": "check",
+    "g": 1
+   }
+  }
+ },
+ "looks": {
+  "custom-1a209e34-1b1a-43ea-ba37-1f813940c291": {
+   "icon": "cashshop",
+   "color": "gold"
+  },
+  "default-47993ff1-7d16-413d-9bc2-951f97c4b373": {
+   "color": "red"
+  }
+ }
+}

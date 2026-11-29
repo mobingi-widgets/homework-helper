@@ -67,10 +67,41 @@ for (const f of fixtures) {
   const deliv = A.rows.find((r) => r.name === '납품');
   const coin = A.rows.find((r) => r.name === '은동전 모두 쓰기');
   t.check('the user\'s own tasks: progress as it was (납품 4/5, 은동전 done), look kept', deliv.n === 4 && deliv.goal === 5 && coin.done && coin.color === 'gold' && coin.icon === 'cashshop');
-  t.check('unchanged app tasks: progress as it was (던전 2/3, 일일 미션 보상 done, 레이드 colour)', A.rows.find((r) => r.name === '던전').n === 2
+  t.check('unchanged progress where the task kept its kind (일일 미션 보상 done, 레이드 colour); 던전 (3 -> 수행형, edition 3): 2/3 not done stays not done', A.rows.find((r) => r.name === '던전').n === 0 && !A.rows.find((r) => r.name === '던전').done
     && A.rows.find((r) => r.name === '일일 미션 보상').done && A.rows.find((r) => r.name === '레이드').color === 'red');
+  const P3 = JSON.parse(fs.readFileSync(PRESETS, 'utf8'));
+  const colourOf = (name) => (P3.items.find((i) => i.name === name) || {}).color;
+  t.check('presets edition 3 first colours: an app task the user never coloured takes it (던전 blue, 검은 구멍 violet)',
+    A.rows.find((r) => r.name === '던전').color === colourOf('던전') && colourOf('던전') === 'blue' && row(A, M.BLACK_HOLE_DAILY).color === 'violet');
+  t.check('...a colour the user picked stays (레이드: red picked; 은동전: gold)', A.rows.find((r) => r.name === '레이드').color === 'red' && coin.color === 'gold');
   st.bump(A.id, VANG, 1);
   t.check('...and it goes on from there (뱅가드 checked now)', st.count(A.id, VANG) === 1);
+}
+
+// ---------------------------------------------------------------- presets edition 3 on a v2 file: 심층 던전 3 -> (주간) 수행형
+{
+  const DEEP = 'default-1d95dd8f-8ffd-46d4-9296-73a3308e29ce';
+  const ALCH = 'default-5174fc3c-7712-4a94-a00d-4291019794e9';     // 연금술 (일간 3 -> 수행형)
+  const file = path.join(dir, 'deep.json');
+  const raw = JSON.parse(fs.readFileSync(path.join(FIX, 'homework-v2.json'), 'utf8'));
+  const [c1, c2] = raw.chars.map((c) => c.id);
+  const at = Date.parse('2026-11-30T06:00:00+09:00');      // this week (the fixtures' moment is in it)
+  for (const [c, n] of [[c1, 2], [c2, 3]]) {
+    raw.lists[c] = [...(raw.lists[c] || []), { id: DEEP, level: 'must' }];
+    raw.lists[c].push({ id: ALCH, level: 'must' });
+    raw.progress[c] = { ...(raw.progress[c] || {}), [DEEP]: { n, at, k: 'count', g: 3 }, [ALCH]: { n, at: Date.parse('2026-11-30T06:00:00+09:00'), k: 'count', g: 3 } };
+  }
+  fs.writeFileSync(file, JSON.stringify(raw));
+  const st = S.create({ file, presets: PRESETS, now: () => now });
+  st.load();
+  const r1 = st.rows(c1).find((r) => r.id === DEEP);
+  const r2 = st.rows(c2).find((r) => r.id === DEEP);
+  t.check('심층 던전 -> 심층 던전 (주간), 수행형: 2/3 not done stays not done, 3/3 done stays done', r1.name === '심층 던전 (주간)' && !r1.done && r2.done);
+  const a1 = st.rows(c1).find((r) => r.id === ALCH);
+  const a2 = st.rows(c2).find((r) => r.id === ALCH);
+  t.check('연금술 (3 -> 수행형): 2/3 not done stays not done, 3/3 done stays done', !a1.done && a1.n === 0 && a2.done);
+  t.check('...심층 던전 (일일) is offered, not put in anyone\'s list by itself', st.catalog().some((x) => x.name === '심층 던전 (일일)' && x.type === 'daily')
+    && !st.rows(c1).some((r) => r.name === '심층 던전 (일일)'));
 }
 
 // ---------------------------------------------------------------- backups: the newest 3

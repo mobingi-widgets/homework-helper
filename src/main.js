@@ -64,7 +64,7 @@ const REF_GAME_HEIGHT = 680;     // DIP height the CSS sizes were set for; large
 const POS = { left: { dx: 8, fy: 0.24 }, right: { dx: 88, fy: 0.37 } };
 const WIDTH_STRIP = 8;
 const DEFAULTS = { width: 292 + WIDTH_STRIP, align: 'right', ...POS.right, valign: 'top', fyb: 0.9, show: 'always', opacity: 1, expanded: true,
-  scale: 100, text: 100, leftOnly: false, group: 'all', char: null, noGame: 'hide', autostart: false, toast: toastLib.DEFAULTS, v: 1 };
+  scale: 100, text: 100, lockSmall: false, lockShort: false, leftOnly: false, group: 'all', char: null, noGame: 'hide', autostart: false, toast: toastLib.DEFAULTS, v: 1 };
 const NO_GAME = ['hide', 'window'];
 const GROUPS = ['all', 'weekly', 'daily'];     // 모아보기 (user 2026-11-30): 모두 / 주간 (+ 이벤트(주간)) / 일일 - every tab, kept
 const SCALE = { min: 70, max: 150, step: 10 };
@@ -110,6 +110,8 @@ function loadCfg() {
   if (c.valign !== 'bottom') c.valign = 'top';
   c.autostart = c.autostart === true;
   c.leftOnly = c.leftOnly === true;
+  c.lockSmall = c.lockSmall === true;
+  c.lockShort = c.lockShort === true;
   if (!GROUPS.includes(c.group)) c.group = 'all';
   c.scale = stepped(c.scale, SCALE, 100);
   c.text = stepped(c.text, TEXT, 100);
@@ -173,6 +175,13 @@ const OPS = {
   'task-add': (a) => store.addTask(a.fields),
   'task-edit': (a) => store.editTask(a.id, a.fields),
   'task-clone': (a) => store.cloneTask(a.id),
+  // 메모 붙여 복제: an app task + a memo (and its look), put in the character's list
+  'task-variant': (a) => {
+    const r = store.addVariant(a.base, a.memo, a.look || null);
+    if (r.ok && a.look) store.setLook(r.id, a.look);
+    if (r.ok && a.place && a.char) store.place(a.char, r.id);
+    return r;
+  },
   look: (a) => store.setLook(a.id, a.look),
   // the form 저장: a new or a changed task and its look in one go (an app task: the look only)
   'task-save': (a) => {
@@ -379,15 +388,19 @@ function widthDrag(on, min, edge) {
   });
 }
 
+// The layers (user 2026-11-30: "대화 창은 위젯의 설정이므로 가장 위" - a 확인 card had gone under a toast): the overlay,
+// then its tooltip and a toast, then every dialog that is up - the update window, the notice, 앱 로그, 숙제 편집 and,
+// last, the confirm card (it may be over 숙제 편집). A toast coming up puts the dialogs back over it (toast-ui under).
 function raise() {
   if (!win || win.isDestroyed() || !win.isVisible() || appMode) return;
   if (ctx && ctx.isOpen()) return;
   win.setAlwaysOnTop(true, 'screen-saver');
   win.moveTop();
-  const up = [uui && uui.keepTop(), consent.keepTop(), logUi && logUi.keepTop(), editorUi && editorUi.keepTop(), confirmUi && confirmUi.keepTop()];
-  if (up.some(Boolean)) {
-    for (const w of [tipWin, toast && toast.window()]) if (w && !w.isDestroyed() && w.isVisible()) w.moveTop();
-  }
+  for (const w of [tipWin, toast && toast.window()]) if (w && !w.isDestroyed() && w.isVisible()) w.moveTop();
+  raiseDialogs();
+}
+function raiseDialogs() {
+  for (const d of [uui, consent, logUi, editorUi, confirmUi]) if (d && d.keepTop) d.keepTop();
 }
 // what a card of ours opens clear of: this program's own window (the overlays no longer avoid each other - user 2026-11-30)
 function overlayRects() {
@@ -401,7 +414,7 @@ function place() {
   const g = gameRectDip();
   const gz = g ? Math.max(0.75, Math.min(1.6, g.height / REF_GAME_HEIGHT)) : 1;
   baseZoom = gz * (cfg.scale / 100);
-  const z = baseZoom;
+  const z = gz * (effScale() / 100);                 // (the smallest while locked with 잠금 때 작게)
   if (Math.abs(z - zoom) > 0.01) {
     zoom = z;
     win.webContents.setZoomFactor(zoom);
@@ -475,9 +488,16 @@ function onDrop(r) {
   place();
   showBars(hits ? hits.isNear() : false);
 }
+// 잠금 때 작게 / 짧게 (user 2026-11-30), each on or off by itself - together: small and short. Only while locked (not in a
+// plain window), overrides only: cfg.scale / cfg.text keep the user's values (a quit while locked comes back at them).
+//   작게: 배율 and 글자 at their smallest (the scanner's 잠금 때 작게)
+//   짧게: no header, no 모두 / 주간 / 일일, no reset line - the first few 필수 not done yet (renderer.js SHORT_N)
+const lockedNow = () => !!(lock && lock.shrunk() && !appMode);
+const effScale = () => (cfg.lockSmall && lockedNow() ? Math.min(cfg.scale, SCALE.min) : cfg.scale);
+const effText = () => (cfg.lockSmall && lockedNow() ? Math.min(cfg.text, TEXT.min) : cfg.text);
 function windowState() {
-  return { type: 'window', expanded: !!cfg.expanded, align: cfg.align, text: cfg.text, wside: widthSide(), width: cfg.width, defWidth: DEFAULTS.width,
-    valign: appMode ? 'top' : cfg.valign, wboth: anchoredFree() };
+  return { type: 'window', expanded: !!cfg.expanded, align: cfg.align, text: effText(), wside: widthSide(), width: cfg.width, defWidth: DEFAULTS.width,
+    valign: appMode ? 'top' : cfg.valign, wboth: anchoredFree(), short: !!(cfg.lockShort && lockedNow()) };
 }
 
 // ------------------------------------------------------------ 편집 모드
@@ -591,6 +611,11 @@ function menuItems() {
   items.push(...(toast ? toast.menuItems() : []));
   items.push({ type: 'stepper', id: 'scale', label: '배율', value: cfg.scale, unit: '%', ...SCALE, tip: '목록·메뉴·말풍선 전체 크기' });
   items.push({ type: 'stepper', id: 'text', label: '글자', value: cfg.text, unit: '%', ...TEXT, tip: '목록·툴팁의 글자만' });
+  // (each on or off by itself: size and content are different things - both on is the most useful)
+  items.push({
+    type: 'segment', id: 'lockwhen', label: '잠금 때', tip: '잠긴 동안 — 작게: 배율·글자를 가장 작게 · 짧게: 남은 필수 숙제 몇 개만 · 둘 다 켤 수 있음',
+    options: [['small', '작게', cfg.lockSmall], ['short', '짧게', cfg.lockShort]].map(([id, label, on]) => ({ id, label, on: !!on })),
+  });
   items.push({
     type: 'segment', id: 'opacity', label: '투명도',
     options: [1, 0.9, 0.8, 0.7, 0.6].map((o) => ({ id: String(o), label: String(Math.round(o * 100)), on: Math.abs((cfg.opacity || 1) - o) < 0.01 })),
@@ -626,6 +651,12 @@ function menuAct(id, opt) {
     case 'autostart': return autostart ? autostart.set(opt === 'on') : false;
     case 'scale': saveCfg({ scale: stepped(opt, SCALE, cfg.scale) }); place(); return true;
     case 'text': saveCfg({ text: stepped(opt, TEXT, cfg.text) }); toPage(windowState()); return true;
+    case 'lockwhen':
+      if (opt === 'small') saveCfg({ lockSmall: !cfg.lockSmall });
+      else if (opt === 'short') saveCfg({ lockShort: !cfg.lockShort });
+      place();
+      toPage(windowState());
+      return true;
     case 'opacity': setOpacity(Number(opt)); return true;
     case 'notice': consent.ask({ dir: __dirname, iconDir: ASSETS, title: NOTICE_TITLE, mode: 'view', zoom: baseZoom, avoid: overlayRects, near: gameRectDip }); return false;
     case 'export': exportFile(); return false;
@@ -732,14 +763,15 @@ function catMenuItems(cid, tid) {
   const t = store.task(tid);
   if (!t) return [{ type: 'info', label: '없는 숙제' }];
   const placed = store.rows(cid).some((r) => r.id === tid);
-  const items = [{ type: 'title', label: t.name, ...(t.memo ? { tip: t.memo } : {}) }];
+  const items = [{ type: 'title', label: t.variant && t.memo ? `${t.name} - ${t.memo}` : t.name, ...(t.memo ? { tip: t.memo } : {}) }];
   items.push({ type: 'item', id: 'place', label: '이 캐릭터에 넣기', disabled: placed, ...(placed ? { tip: '이미 있음' } : {}) });
   if (t.builtin) {
     items.push({ type: 'item', id: 'edit', label: '아이콘·색', tip: '기본 숙제 — 이름·유형·목표는 내 숙제로 복제해서 고칩니다' });
-    items.push({ type: 'item', id: 'clone', label: '내 숙제로 복제' });
+    items.push({ type: 'item', id: 'variant', label: '메모 붙여 복제', tip: '예: 레이드 - 화이트 서큐버스 · 이름·유형·목표는 기본 숙제를 따라감' });
+    items.push({ type: 'item', id: 'clone', label: '내 숙제로 복제', tip: '이름·유형·목표까지 고칠 수 있는 내 숙제로' });
     items.push({ type: 'item', id: 'remove', label: '지우기', disabled: true, tip: '기본 숙제' });
   } else {
-    items.push({ type: 'item', id: 'edit', label: '고치기' });
+    items.push({ type: 'item', id: 'edit', label: t.variant ? '메모·아이콘·색' : '고치기', ...(t.variant ? { tip: '메모 변형 — 이름·유형·목표는 기본 숙제를 따라갑니다' } : {}) });
     items.push({ type: 'item', id: 'clone', label: '복제' });
     items.push({ type: 'item', id: 'remove', label: '지우기', tip: '모든 캐릭터의 목록에서도 빠집니다' });
   }
@@ -749,6 +781,7 @@ function catMenuAct(cid, tid, id) {
   if (id === 'place') doOp({ op: 'place', char: cid, id: tid });
   else if (id === 'edit') { setEditing(true); editorUi.send({ type: 'form', id: tid }); }
   else if (id === 'clone') { const r = doOp({ op: 'task-clone', id: tid }); if (r && r.ok) { setEditing(true); editorUi.send({ type: 'form', id: r.id }); } }
+  else if (id === 'variant') { setEditing(true); editorUi.send({ type: 'form', variantOf: tid }); }
   else if (id === 'remove') askRemoveTask(tid);
   return false;
 }
@@ -974,7 +1007,7 @@ if (!app.requestSingleInstanceLock()) {
       enabled: () => cfg.lock === true, save: (on) => saveCfg({ lock: on }),
       appMode: () => appMode,
       blocked: () => !!(ctx && ctx.isOpen()) || isDragging() || sizing || editing || !!(confirmUi && confirmUi.isOpen()),
-      onState: () => {},
+      onState: () => { if (cfg.lockSmall || cfg.lockShort) { place(); toPage(windowState()); } },   // 잠금 때 작게 / 짧게 - at once
       opacity: () => cfg.opacity || 1, side: () => (cfg.align === 'left' ? 'left' : 'right'),
     });
     hits = hitpoll.create({
@@ -996,6 +1029,7 @@ if (!app.requestSingleInstanceLock()) {
       title: `${NAME} 알림`, source: NAME,
       settings: () => cfg.toast, save: (p) => saveCfg({ toast: { ...cfg.toast, ...p } }),
       gameRect: gameRectDip, gameVisible, zoom: () => baseZoom, always: false,
+      under: raiseDialogs,               // (dialogs > toasts - user 2026-11-30)
       onLog: (id) => logCard(id),
     });
     dock = dockLib.create({

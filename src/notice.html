@@ -64,9 +64,9 @@
   <h2>이 PC에 저장하는 정보</h2>
   <ul>
     <li><code>%APPDATA%\homework-helper\homework.json</code> — 캐릭터 탭 이름, 숙제 목록, 내가 만든 숙제, 체크·횟수 기록, 아이콘·색.</li>
+    <li><code>%APPDATA%\homework-helper\homework.json.v&lt;판&gt;.bak</code> — 저장 형식을 새 판으로 옮길 때 남기는 이전 파일(최근 3개).</li>
     <li><code>%APPDATA%\homework-helper\</code>에 화면 설정과 안내 판·동의 시각을 저장합니다.</li>
     <li>앱 로그 — 오류의 자세한 내용을 <code>%APPDATA%\homework-helper\logs\</code>에 하루 한 파일로 남기고, 30일이 지나면 지웁니다. 캐릭터 이름과 숙제 이름은 넣지 않습니다. ☰ → <b>앱 로그 보기</b>에서 볼 수 있습니다.</li>
-    <li>다른 오버레이와 겹치지 않도록 <code>%APPDATA%\mabimo-overlays\homework-helper.json</code>에 창 위치를 기록합니다.</li>
     <li>☰ → <b>부팅 시 자동 실행</b>을 켰을 때만 현재 사용자의 Windows 시작 항목 하나(<code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>의 <code>mobingi-homework-helper</code>)를 만듭니다. 처음엔 꺼져 있습니다.</li>
     <li>☰ → <b>내보내기</b> 파일은 사용자가 고른 곳에 저장합니다.</li>
   </ul>
@@ -74,7 +74,7 @@
   <h2>다시 보기와 삭제</h2>
   <ul>
     <li>☰ → <b>이용 안내 보기</b>에서 다시 볼 수 있습니다.</li>
-    <li>삭제하려면 먼저 ☰ → <b>부팅 시 자동 실행</b>을 끄고, ☰ → 종료 후 프로그램 폴더와 <code>%APPDATA%\homework-helper\</code>를 지웁니다. 공용 <code>mabimo-overlays</code> 폴더에서는 <code>homework-helper.json</code> 파일만 지웁니다.</li>
+    <li>삭제하려면 먼저 ☰ → <b>부팅 시 자동 실행</b>을 끄고, ☰ → 종료 후 프로그램 폴더와 <code>%APPDATA%\homework-helper\</code>를 지웁니다.</li>
   </ul>
 </main>
 <footer>

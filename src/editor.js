@@ -35,7 +35,7 @@ const act = (op, args) => send('do', { op, char: charId, ...args });
 const iconEl = (id) => { const i = el('span', 'gi'); i.style.setProperty('--icon', `url("../assets/icons/game/${id}.svg")`); return i; };
 const curChar = () => (V ? V.chars.find((c) => c.id === charId) : null);
 const curRows = () => (curChar() ? curChar().rows : []);
-const shownCats = () => V.catalog.filter((t) => inFilter(t.type, filter) && (!query || t.name.toLowerCase().includes(query)));
+const shownCats = () => V.catalog.filter((t) => inFilter(t.type, filter) && (!query || `${t.name} ${t.memo && !t.builtin ? t.memo : ''}`.toLowerCase().includes(query)));
 const ids = (s) => (s === 'left' ? curRows().map((r) => r.id) : shownCats().map((t) => t.id));
 const picked = (s) => ids(s).filter((id) => pick[s].has(id));
 
@@ -78,17 +78,19 @@ function itemEl(t, sideName, extra = {}) {
   d.dataset.side = sideName;
   if (pick[sideName].has(t.id)) d.classList.add('sel');
   if (t.color && COLORS[t.color]) d.style.setProperty('--c', COLORS[t.color]);
-  if (t.type) d.append(el('span', 'ty', TY[t.type]));
-  if (t.icon) d.append(iconEl(t.icon));
+  d.append(el('span', `ty${t.type ? ` t-${t.type}` : ''}`, t.type ? TY[t.type] : ''));
+  d.append(t.icon ? iconEl(t.icon) : el('span', 'gi none'));        // (fixed cells - the icon's kept when there is none)
   d.append(el('span', 'nm', t.name));
-  if (t.kind === 'count') d.append(el('span', 'meta', `×${t.goal}`));
-  if (t.due) d.append(el('span', 'meta', t.due.slice(5)));
+  d.append(el('span', 'memo', t.memo && !t.builtin ? ` - ${t.memo}` : ''));   // (an app task's memo is its tooltip only)      // (always there: it takes the room between)
+  d.append(el('span', 'meta', t.kind === 'count' ? `×${t.goal}` : ''));
+  d.append(el('span', 'meta', t.due ? t.due.slice(5) : ''));
   if (extra.level && extra.level !== 'must') { d.classList.add(extra.level); d.append(el('span', 'lvl', LEVEL[extra.level])); }
-  if (extra.mine) d.append(el('span', 'mine', '내 숙제'));
+  if (extra.mine) d.append(el('span', 'mine', t.variant ? '메모' : '내 숙제'));
   if (extra.placed) d.classList.add('placed');
   if (extra.gone) d.classList.add('gone');
   const kind = t.kind === 'count' ? `수량형 · 목표 ${t.goal}` : '수행형';
-  d.title = [t.name, `${(V.types || {})[t.type] || ''} · ${kind}${t.builtin ? ' · 기본 숙제' : ''}`, t.memo || '', extra.tip || ''].filter(Boolean).join('\n');
+  const whose = t.builtin ? ' · 기본 숙제' : t.variant ? ' · 기본 숙제 + 메모' : '';
+  d.title = [t.name, `${(V.types || {})[t.type] || ''} · ${kind}${whose}`, t.memo || '', extra.tip || ''].filter(Boolean).join('\n');
   return d;
 }
 function drawList() {
@@ -97,7 +99,7 @@ function drawList() {
   const rows = curRows();
   for (const r of rows) {
     if (r.gone) {
-      const d = itemEl({ id: r.id, name: '더 이상 제공 안 함', kind: 'check' }, 'left', { gone: true, tip: '새 판에서 빠진 기본 숙제 — 기록은 남아 있음' });
+      const d = itemEl(r.variant ? { ...r } : { id: r.id, name: '더 이상 제공 안 함', kind: 'check' }, 'left', { gone: true, tip: '새 판에서 빠진 기본 숙제 — 기록은 남아 있음' });
       list.append(d);
     } else list.append(itemEl(r, 'left', { level: r.level, tip: '끌기: 순서 · 오른쪽으로: 빼기 · 다른 캐릭터 위로: 복사' }));
   }
@@ -181,19 +183,21 @@ function hint(text) {
   clearTimeout(hintT);
   hintT = setTimeout(() => { $('hint').textContent = ''; }, 3000);
 }
-window.__hhe = { selectAll, copySel, pasteClip, removeSel, addSel, picked, clip: () => clip, form: () => form, openForm: (id) => openForm(id),
+window.__hhe = { selectAll, copySel, pasteClip, removeSel, addSel, picked, clip: () => clip, form: () => form, openForm: (id, variantOf) => openForm(id, variantOf),
   setFilter: (f) => { filter = f; draw(); }, side: (s) => { side = s; } };
 
 // ------------------------------------------------------------------ the form
-function openForm(id) {
-  const t = id ? V.catalog.find((x) => x.id === id) : null;
-  form = { id: t ? t.id : null, builtin: !!(t && t.builtin), why: '',
-    fields: t ? { name: t.name, type: t.type, kind: t.kind, goal: t.goal || 3, due: t.due || '', memo: t.memo || '' }
+// openForm(id) changes a task; openForm(null, baseId) = 메모 붙여 복제 of an app task (a new variant)
+function openForm(id, variantOf) {
+  const base = variantOf ? V.catalog.find((x) => x.id === variantOf) : null;
+  const t = id ? V.catalog.find((x) => x.id === id) : base;
+  form = { id: id && t ? t.id : null, builtin: !!(t && t.builtin && !base), variant: !!(base || (t && t.variant)), variantOf: base ? base.id : null, why: '',
+    fields: t ? { name: t.name, type: t.type, kind: t.kind, goal: t.goal || 3, due: t.due || '', memo: base ? '' : t.memo || '' }      // (a new variant: its own memo, not its app task's tooltip)
       : { name: '', type: filter === 'weekly' ? 'weekly' : filter === 'other' ? 'event' : 'daily', kind: 'check', goal: 3, due: '', memo: '' },
     look: { icon: t ? t.icon || null : null, color: t ? t.color || null : null } };
   drawForm();
-  const name = $('form').querySelector('input[name=name]');
-  if (name && !name.disabled) setTimeout(() => name.focus(), 0);
+  const first = $('form').querySelector(form.variant ? 'input[name=memo]' : 'input[name=name]');
+  if (first && !first.disabled) setTimeout(() => first.focus(), 0);
 }
 function closeForm() { form = null; drawForm(); }
 function drawForm() {
@@ -202,7 +206,8 @@ function drawForm() {
   if (!form) { f.hidden = true; f.replaceChildren(); return; }
   f.hidden = false;
   f.replaceChildren();
-  const lockd = form.builtin;
+  const lockd = form.builtin || form.variant;        // a variant: the app task's name / type / goal
+  const memoFree = !form.builtin;                     // (a variant's memo is its own)
   const F = form.fields;
   const row = (label, ...kids) => { const r = el('div', 'fr'); r.append(el('span', 'fl', label), ...kids); f.append(r); return r; };
   const input = (name, type, value, extra = {}) => {
@@ -213,7 +218,8 @@ function drawForm() {
     i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') saveForm(); if (e.key === 'Escape') closeForm(); });
     return i;
   };
-  f.append(el('div', `head${lockd ? ' lockd' : ''}`, form.id ? (lockd ? '기본 숙제 — 아이콘·색만 바꿀 수 있습니다' : '내 숙제 고치기') : '새 숙제'));
+  f.append(el('div', `head${form.builtin ? ' lockd' : ''}`, form.variantOf ? `메모 붙여 복제 — ${F.name}` : form.variant ? `메모 변형 — ${F.name}`
+    : form.id ? (form.builtin ? '기본 숙제 — 아이콘·색만 바꿀 수 있습니다' : '내 숙제 고치기') : '새 숙제'));
   row('이름', input('name', 'text', F.name, { maxLength: 30, placeholder: '예: 은동전 모두 쓰기' }));
   const ty = el('select');
   ty.name = 'type'; ty.disabled = lockd;
@@ -231,7 +237,9 @@ function drawForm() {
   const kr = row('방식', seg);
   if (F.kind === 'count') kr.append(el('span', 'fl', '목표'), input('goal', 'number', F.goal, { min: 1, max: 999 }));
   if (F.type === 'event' || F.type === 'goal') row('마감', input('due', 'date', F.due));
-  row('메모', input('memo', 'text', F.memo, { maxLength: 200, placeholder: '툴팁에 보임' }));
+  const memo = input('memo', 'text', F.memo, { maxLength: 200, placeholder: form.variant ? '예: 화이트 서큐버스 — 이름 뒤에 붙음' : '이름 뒤에 흐리게 · 툴팁에 전체' });
+  memo.disabled = !memoFree;
+  row('메모', memo);
   const icons = el('div', 'icons');
   const none = el('span', `none${form.look.icon ? '' : ' on'}`, '없음');
   none.addEventListener('click', () => { form.look.icon = null; drawForm(); });
@@ -264,7 +272,7 @@ function drawForm() {
   const btns = el('div', 'btns');
   const cancel = el('button', 'ghost', '취소');
   cancel.addEventListener('click', closeForm);
-  const save = el('button', 'primary', form.id ? '저장' : '만들어 넣기');
+  const save = el('button', 'primary', form.id ? '저장' : form.variantOf ? '복제해 넣기' : '만들어 넣기');
   save.dataset.save = '1';
   save.addEventListener('click', saveForm);
   btns.append(cancel, save);
@@ -273,7 +281,13 @@ function drawForm() {
 function saveForm() {
   if (!form) return;
   const F = form.fields;
-  if (!form.builtin && !String(F.name || '').trim()) { form.why = '이름을 적어 주세요'; drawForm(); return; }
+  if (form.variantOf) {
+    if (!String(F.memo || '').trim()) { form.why = '메모를 적어 주세요'; drawForm(); return; }
+    act('task-variant', { base: form.variantOf, memo: F.memo, look: form.look, place: true });
+    closeForm();
+    return;
+  }
+  if (!form.builtin && !form.variant && !String(F.name || '').trim()) { form.why = '이름을 적어 주세요'; drawForm(); return; }
   const fields = { name: F.name, type: F.type, kind: F.kind, goal: F.kind === 'count' ? Number(F.goal) || 1 : undefined,
     due: (F.type === 'event' || F.type === 'goal') && F.due ? F.due : null, memo: F.memo || '' };
   act('task-save', { id: form.id, fields, look: form.look, place: !form.id });
@@ -479,7 +493,7 @@ window.hhe.onModel((m) => {
     if (m.rename) renaming = m.rename;
     draw();
   } else if (m.type === 'form') {
-    openForm(m.id);
+    openForm(m.id || null, m.variantOf || null);
   } else if (m.type === 'rename') {
     renaming = m.char;
     drawChars();

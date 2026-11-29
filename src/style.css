@@ -244,3 +244,35 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 .ctab.on { text-overflow: ellipsis; }
 /* a tab being dragged: where it goes */
 .tabdrop { position: fixed; z-index: 20; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--yellow); pointer-events: none; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+
+/* "name - memo" (user 2026-11-30): the name whole (up to 70 %), the memo dimmer and cut first - the whole memo is in the
+   tooltip; the memo span takes the room between the name and the counts */
+.row .nm { flex: 0 1 auto; max-width: 70%; }
+.row .memo { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .6; font-weight: 400; color: var(--c, inherit); }
+.row.done .memo { --c: inherit; }
+
+/* 잠금 때 짧게 (body.short, while locked): only the list - the few 필수 left; the header, 모두 / 주간 / 일일 and the reset
+   line go (lock-ui.js puts its small 🔒 in the list's corner when the ☰ is not there). The panel keeps its look. */
+body.short .head, body.short #groups, body.short #foot, body.short #updpill { display: none; }
+body.short .panel { border-radius: 10px; }
+body.short .empty { padding: 3px 4px; text-align: left; }
+
+/* fixed cells on every row (user report 2026-11-30: 수행형 and 수량형 rows were off by a pixel or two): the control (the
+   box or the −, centred), the type badge (as wide as its longest word), the icon (kept when there is none), then the
+   name; on the right the due date and the count, tabular figures, right-aligned. All in --text, so 글자 scales them. */
+.row .box, .row .minus { width: calc(var(--text) * 15px); height: calc(var(--text) * 15px); flex: none; }
+.row .box { border-width: 1.5px; }
+.row .ty { width: calc(var(--text) * 24px); min-width: 0; padding: 0; }
+.row .gi { width: calc(var(--text) * 14px); }
+.gi.none { visibility: hidden; }
+.row .due { min-width: calc(var(--text) * 30px); text-align: right; }
+.row .cnt { min-width: calc(var(--text) * 30px); text-align: right; }
+
+/* the type badges filled by type (user 2026-11-30: 일간 green, 주간 orange, 목표 yellow - 일간 / 주간 / 이벤트 told apart at a
+   glance; the events' pink is our choice, to be confirmed - one constant). Dark text on them; a done row dims them too. */
+:root { --ty-daily: #6fd38a; --ty-weekly: #ff9a3c; --ty-event: #ff8fc8; --ty-goal: #ffd34a; --ty-ink: #16181d; }
+.ty.t-daily { background: var(--ty-daily); color: var(--ty-ink); }
+.ty.t-weekly { background: var(--ty-weekly); color: var(--ty-ink); }
+.ty.t-event-weekly, .ty.t-event { background: var(--ty-event); color: var(--ty-ink); }
+.ty.t-goal { background: var(--ty-goal); color: var(--ty-ink); }
+.ty { text-shadow: none; font-weight: 700; }

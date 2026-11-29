@@ -1,21 +1,41 @@
 {
- "edition": 2,
- "note": "The app's own tasks. An id never changes once given (a renamed or retuned task keeps it); a task dropped from a later edition leaves its id out - places that name it show it as no longer offered. Edition 2 (2026-11-30, the user): 검은 구멍 split into 일일 1 (its old id) + 주간 7 (new); 불길한 소환의 결계 (was 소환결계) 주간 7; 뱅가드 브리치 주간 1 수행형.",
+ "edition": 3,
+ "note": "The app's own tasks. An id never changes once given (a renamed or retuned task keeps it); a task dropped from a later edition leaves its id out - places that name it show it as no longer offered. Edition 2 (2026-11-30, the user): 검은 구멍 split into 일일 1 (its old id) + 주간 7 (new); 불길한 소환의 결계 (was 소환결계) 주간 7; 뱅가드 브리치 주간 1 수행형. Edition 3 (2026-11-30, the user): a first colour by kind (boss red, dungeon blue, field violet, life/requests teal, rewards gold, events pink; goals none) - a colour the user picked wins. Edition 3 also drops 얼음 협곡 and 생활 스킬 MAX (the user: not standard tasks; one plain 목표 as the base for 메모 붙여 복제, e.g. 목표 - 생활 스킬 MAX). Also edition 3: 사냥터 is daily (with 던전); 던전 and 사냥터 수행형 - spent 은동전 as far as that day goes (the user). And: 주간 납품 스크롤 구매 is 임무 스크롤 구매 (the game board: 임무 게시판). And: 심층 던전 split into (일일) (new id) and (주간) (its old id), both 수행형 (the user: 마족 공물 spent daily or saved for the week). And: 연금술 수행형 (variants by memo: 성능 주입, 보석 합성, 룬 합성 ...). And: 주간 아르바이트 (new, weekly 수행형, beside 모험가 길드 정기 의뢰).",
  "items": [
   {
    "id": "default-93c22926-b142-4877-93ea-eee12f398879",
    "name": "일일 미션 보상",
    "type": "daily",
    "kind": "check",
-   "icon": "mission"
+   "icon": "mission",
+   "color": "gold"
   },
   {
    "id": "default-3aa181da-396b-4ac8-8e9f-cfd631dc432b",
    "name": "던전",
    "type": "daily",
-   "kind": "count",
-   "goal": 3,
-   "icon": "dungeon"
+   "kind": "check",
+   "icon": "dungeon",
+   "color": "blue",
+   "memo": "은동전을 쓰는 콘텐츠 — 그날 돌 만큼 돌았으면 체크"
+  },
+  {
+   "id": "default-7d59a2f0-8784-43f3-8bc3-e8eb634f90c8",
+   "name": "사냥터",
+   "type": "daily",
+   "kind": "check",
+   "icon": "huntingground",
+   "color": "violet",
+   "memo": "은동전을 쓰는 콘텐츠 — 그날 돌 만큼 돌았으면 체크"
+  },
+  {
+   "id": "default-61457f6b-a902-486d-97e9-32e8fef08dc8",
+   "name": "심층 던전 (일일)",
+   "type": "daily",
+   "kind": "check",
+   "icon": "dungeon",
+   "color": "blue",
+   "memo": "마족 공물(6시간마다 1)을 쓰는 콘텐츠 — 매일 쓰면 (일일), 모아 쓰면 (주간)"
   },
   {
    "id": "default-070aa794-e490-4108-bbe0-0d59994389c8",
@@ -23,14 +43,17 @@
    "type": "daily",
    "kind": "check",
    "icon": "blackhole",
-   "memo": "주 최대 14회 = 일일 1회×7 + 주간 7회"
+   "memo": "주 최대 14회 = 일일 1회×7 + 주간 7회",
+   "color": "violet"
   },
   {
    "id": "default-9f2d47b0-bcf2-4fb5-9c12-beea2dbcd059",
    "name": "검은 덩어리 정화",
    "type": "daily",
    "kind": "count",
-   "goal": 1
+   "goal": 1,
+   "color": "violet",
+   "icon": "blacklump"
   },
   {
    "id": "default-8029089a-a168-4b65-bc58-f31c43d0c5d0",
@@ -38,45 +61,50 @@
    "type": "daily",
    "kind": "count",
    "goal": 1,
-   "icon": "parttime"
+   "icon": "parttime",
+   "color": "teal"
   },
   {
    "id": "default-5174fc3c-7712-4a94-a00d-4291019794e9",
    "name": "연금술",
    "type": "daily",
-   "kind": "count",
-   "goal": 3,
-   "icon": "alchemy"
+   "kind": "check",
+   "icon": "alchemy",
+   "color": "teal",
+   "memo": "메모 붙여 복제로 성능 주입·보석 합성·룬 합성 등을 따로 둘 수 있습니다"
   },
   {
    "id": "default-2e1299f1-19fb-42d0-9dba-cc1445c43757",
    "name": "주간 미션 보상",
    "type": "weekly",
    "kind": "check",
-   "icon": "mission"
+   "icon": "mission",
+   "color": "gold"
   },
   {
    "id": "default-238c7f7c-29ee-4bb8-b578-cf86b8018c49",
    "name": "모험가 길드 정기 의뢰",
    "type": "weekly",
    "kind": "check",
-   "icon": "quest"
+   "icon": "quest",
+   "color": "teal"
+  },
+  {
+   "id": "default-399a16ef-8d23-4ea1-aa57-4143b0d57c51",
+   "name": "주간 아르바이트",
+   "type": "weekly",
+   "kind": "check",
+   "icon": "parttime",
+   "color": "teal"
   },
   {
    "id": "default-1d95dd8f-8ffd-46d4-9296-73a3308e29ce",
-   "name": "심층 던전",
+   "name": "심층 던전 (주간)",
    "type": "weekly",
-   "kind": "count",
-   "goal": 3,
-   "icon": "dungeon"
-  },
-  {
-   "id": "default-7d59a2f0-8784-43f3-8bc3-e8eb634f90c8",
-   "name": "사냥터",
-   "type": "weekly",
-   "kind": "count",
-   "goal": 5,
-   "icon": "huntingground"
+   "kind": "check",
+   "icon": "dungeon",
+   "color": "blue",
+   "memo": "마족 공물(6시간마다 1)을 쓰는 콘텐츠 — 매일 쓰면 (일일), 모아 쓰면 (주간)"
   },
   {
    "id": "default-bed67046-87fc-4c5c-be23-207322a21b78",
@@ -84,7 +112,8 @@
    "type": "weekly",
    "kind": "count",
    "goal": 2,
-   "icon": "fieldboss"
+   "icon": "fieldboss",
+   "color": "red"
   },
   {
    "id": "default-47993ff1-7d16-413d-9bc2-951f97c4b373",
@@ -92,7 +121,8 @@
    "type": "weekly",
    "kind": "count",
    "goal": 1,
-   "icon": "raid"
+   "icon": "raid",
+   "color": "red"
   },
   {
    "id": "default-8e1ee540-8d90-43c1-8cd9-4f57dabd917c",
@@ -100,7 +130,8 @@
    "type": "weekly",
    "kind": "count",
    "goal": 1,
-   "icon": "abyss"
+   "icon": "abyss",
+   "color": "red"
   },
   {
    "id": "default-4af18551-b759-4866-91d3-9ee89f337855",
@@ -109,7 +140,8 @@
    "kind": "count",
    "goal": 7,
    "icon": "blackhole",
-   "memo": "주 최대 14회 = 일일 1회×7 + 주간 7회"
+   "memo": "주 최대 14회 = 일일 1회×7 + 주간 7회",
+   "color": "violet"
   },
   {
    "id": "default-889916b6-c39e-46d5-bfc1-f9953abf3d16",
@@ -117,61 +149,64 @@
    "type": "weekly",
    "kind": "count",
    "goal": 7,
-   "icon": "summonbarrier"
+   "icon": "summonbarrier",
+   "color": "violet"
   },
   {
    "id": "default-2a974c23-509e-4856-98bc-0fd67bbc9a2e",
    "name": "뱅가드 브리치",
    "type": "weekly",
    "kind": "check",
-   "icon": "vanguardbreach"
+   "icon": "vanguardbreach",
+   "color": "violet"
   },
   {
    "id": "default-adc574d9-3787-430e-9fbb-f9bf847fa802",
    "name": "주간 전리품 수령",
    "type": "weekly",
-   "kind": "check"
-  },
-  {
-   "id": "default-ffaeebaf-0c54-49b9-ac18-7d01331183a4",
-   "name": "얼음 협곡",
-   "type": "weekly",
-   "kind": "count",
-   "goal": 7
+   "kind": "check",
+   "color": "gold",
+   "icon": "townhall"
   },
   {
    "id": "default-d17cd4de-abe3-4885-820b-7a21bdfce731",
-   "name": "주간 납품 스크롤 구매",
+   "name": "임무 스크롤 구매",
    "type": "weekly",
-   "kind": "check"
+   "kind": "check",
+   "color": "teal",
+   "icon": "missionboard"
   },
   {
    "id": "default-f1f2500f-4718-4c4a-a71e-eadd7f90b268",
    "name": "이벤트 출석",
    "type": "event-weekly",
    "kind": "check",
-   "icon": "attendance"
+   "icon": "attendance",
+   "color": "pink"
   },
   {
    "id": "default-dc82b40d-cb48-49f1-806a-7325ff1c66dc",
    "name": "이벤트 주간 미션",
    "type": "event-weekly",
    "kind": "check",
-   "icon": "event"
+   "icon": "event",
+   "color": "pink"
   },
   {
    "id": "default-84cfa867-f18e-40a7-96f5-f9cb844abe42",
    "name": "이벤트 교환",
    "type": "event",
    "kind": "check",
-   "icon": "event"
+   "icon": "event",
+   "color": "pink"
   },
   {
-   "id": "default-f83c48b0-b6e1-4b7b-b9af-81ae8e2da6e7",
-   "name": "생활 스킬 MAX",
+   "id": "default-17aff92d-bc81-43e6-9986-a6f1e20e341f",
+   "name": "목표",
    "type": "goal",
    "kind": "check",
-   "icon": "lifechallenge"
+   "icon": "achievement",
+   "memo": "메모 붙여 복제로 내 목표를 만드세요"
   }
  ]
 }

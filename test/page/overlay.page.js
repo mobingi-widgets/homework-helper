@@ -36,7 +36,7 @@ app.whenReady().then(async () => {
     store.addChar(); store.addChar();             // a first run has 본캐 / 부캐; + adds 부캐2, 부캐3
     const chars = store.view().chars.map((c) => c.id);
     const daily = ['일일 미션 보상', '던전', '검은 구멍 (일일)', '연금술', '아르바이트·사이드 퀘스트'];
-    const weekly = ['주간 미션 보상', '필드 보스', '레이드', '어비스', '심층 던전', '이벤트 출석'];
+    const weekly = ['주간 미션 보상', '필드 보스', '레이드', '어비스', '심층 던전 (주간)', '이벤트 출석'];
     for (const c of chars.slice(0, 3)) for (const n of [...daily, ...weekly]) store.place(c, P[n]);
     store.setLevel(chars[0], P['아르바이트·사이드 퀘스트'], 'want');
     store.setLevel(chars[0], P['검은 구멍 (일일)'], 'skip');
@@ -44,8 +44,10 @@ app.whenReady().then(async () => {
     const coin = store.catalog().find((x) => x.name === '은동전 모두 쓰기').id;
     store.setLook(coin, { icon: 'cashshop', color: 'gold' });
     store.place(chars[0], coin, 1);
+    const deliv = store.addTask({ name: '납품', type: 'weekly', kind: 'count', goal: 3 }).id;    // (the 수량형 example: the user's own, so preset changes leave it)
+    store.place(chars[0], deliv);
     // 본캐: some of 일일 done, 부캐1: all of 일일, 부캐2: none
-    store.toggle(chars[0], P['일일 미션 보상']); store.bump(chars[0], P['던전'], 2); store.setCount(chars[0], P['필드 보스'], 1);
+    store.toggle(chars[0], P['일일 미션 보상']); store.bump(chars[0], deliv, 2); store.setCount(chars[0], P['필드 보스'], 1);
     for (const n of daily) store.setCount(chars[1], P[n], 99);
     store.setCount(chars[1], P['레이드'], 1);
 
@@ -81,18 +83,18 @@ app.whenReady().then(async () => {
     let names = await rowsText();
     t.check('rows in the list order; 안 함 hidden; 관심 shown', names[0] === '일일 미션 보상' && names[1] === '은동전 모두 쓰기' && !names.includes('검은 구멍 (일일)')
       && names.includes('아르바이트·사이드 퀘스트'), JSON.stringify(names));
-    t.check('수행형: a box; 수량형: − and n/N', await js(`!!${rowOf('일일 미션 보상')}.querySelector('.box') && ${rowOf('던전')}.querySelector('.cnt').textContent === '2/3'
-      && !!${rowOf('던전')}.querySelector('[data-minus]')`));
-    t.check('the row fill: 2/3 -> 0.666..., a done 수행형 1', await js(`Math.abs(parseFloat(${rowOf('던전')}.style.getPropertyValue('--p')) - 2/3) < 0.01
+    t.check('수행형: a box; 수량형: − and n/N', await js(`!!${rowOf('일일 미션 보상')}.querySelector('.box') && ${rowOf('납품')}.querySelector('.cnt').textContent === '2/3'
+      && !!${rowOf('납품')}.querySelector('[data-minus]')`));
+    t.check('the row fill: 2/3 -> 0.666..., a done 수행형 1', await js(`Math.abs(parseFloat(${rowOf('납품')}.style.getPropertyValue('--p')) - 2/3) < 0.01
       && ${rowOf('일일 미션 보상')}.style.getPropertyValue('--p') === '1' && ${rowOf('일일 미션 보상')}.classList.contains('done')`));
     t.check('the user\'s colour and icon on the row', await js(`${rowOf('은동전 모두 쓰기')}.style.getPropertyValue('--c') !== '' && !!${rowOf('은동전 모두 쓰기')}.querySelector('.gi')`));
     await shot('normal');
-    await js(`${rowOf('던전')}.click()`);
+    await js(`${rowOf('납품')}.click()`);
     await settle();
-    t.check('a click on a 수량형 row: +1 (3/3, done)', store.count(chars[0], P['던전']) === 3 && await js(`${rowOf('던전')}.classList.contains('done')`));
-    await js(`${rowOf('던전')}.querySelector('[data-minus]').click()`);
+    t.check('a click on a 수량형 row: +1 (3/3, done)', store.count(chars[0], deliv) === 3 && await js(`${rowOf('납품')}.classList.contains('done')`));
+    await js(`${rowOf('납품')}.querySelector('[data-minus]').click()`);
     await settle();
-    t.check('−: one less', store.count(chars[0], P['던전']) === 2);
+    t.check('−: one less', store.count(chars[0], deliv) === 2);
     await js(`${rowOf('은동전 모두 쓰기')}.click()`);
     await settle();
     t.check('a click on a 수행형 row: done', store.count(chars[0], coin) === 1);
@@ -168,6 +170,86 @@ app.whenReady().then(async () => {
     await js(`window.__tabDrop(${JSON.stringify(chars[0])}, 0)`);
     await settle();
     t.check('...and back to the front', order() === was, order());
+
+    // ------------------------------------------------------------- rows line up (fixed cells)
+    // 부캐3: 수행형 done / not, 수량형 n = 0 (− hidden) / n > 0, with and without an icon, 일 · 주 · 이벤(주간) · 목표 mixed,
+    // and a long memo (cut first, the name whole)
+    const goalTask = store.addVariant(P['목표'], '생활 스킬 MAX').id;     // (목표: the app's one plain goal, made a goal by its memo)
+    for (const n of ['일일 미션 보상', '검은 덩어리 정화', '던전', '필드 보스', '이벤트 출석']) store.place(chars[3], P[n]);
+    store.place(chars[3], goalTask);
+    store.toggle(chars[3], P['일일 미션 보상']); store.bump(chars[3], P['필드 보스'], 1);
+    const longMemo = store.addVariant(P['레이드'], '화이트 서큐버스 하드 모드 파티 모집은 저녁 아홉 시 이후').id;
+    store.place(chars[3], longMemo);
+    cfg.char = chars[3];
+    view();
+    await settle();
+    const cols = async () => js(`[...document.querySelectorAll('#list .row')].map((r) => { const x = (s, e) => { const n = r.querySelector(s); return n ? Math.round(n.getBoundingClientRect()[e] * 10) / 10 : null; };
+      return { ty: x('.ty', 'left'), gi: x('.gi', 'left'), nm: x('.nm', 'left'), cnt: x('.cnt', 'right') }; })`);
+    const same = (rs) => ['ty', 'gi', 'nm', 'cnt'].every((k) => rs.every((r) => r[k] != null && Math.abs(r[k] - rs[0][k]) <= 0.5));
+    let c = await cols();
+    t.check('rows line up: the type badge, the icon cell (also without an icon), the name, the count\'s right edge', c.length === 7 && same(c), JSON.stringify(c));
+    const memoCut = await js(`(() => { const r = ${rowOf('레이드')}; const nm = r.querySelector('.nm'), m = r.querySelector('.memo');
+      return { name: nm.scrollWidth <= nm.clientWidth + 1, memoCut: m.scrollWidth > m.clientWidth, memo: m.textContent }; })()`);
+    t.check('a long memo: "name - memo", the memo cut, the name whole', memoCut.name && memoCut.memoCut && /^ - 화이트 서큐버스/.test(memoCut.memo), JSON.stringify(memoCut));
+    await shot('aligned');
+    feed({ type: 'window', expanded: true, align: 'right', text: 130, wside: 'left', width: 300, defWidth: 260, valign: 'top' });
+    await settle();
+    c = await cols();
+    t.check('...at 글자 130 % too', same(c), JSON.stringify(c));
+    feed({ type: 'window', expanded: true, align: 'right', text: 100, wside: 'left', width: 300, defWidth: 260, valign: 'top' });
+
+    // ------------------------------------------------------------- every app task in one 모두 view (colours to review)
+    const allChar = store.addChar('전체').id;
+    for (const x of store.catalog().filter((y) => y.builtin)) store.place(allChar, x.id);
+    cfg.char = allChar;
+    win.setSize(300, 640);
+    feed({ type: 'room', h: 640, game: 700, max: 640, area: false });
+    view();
+    await settle();
+    const allRows = await rowsText();
+    t.check('every app task in one list (the picture for the colours)', allRows.length === store.catalog().filter((y) => y.builtin).length, String(allRows.length));
+    const badge = await js("[...new Set([...document.querySelectorAll('#list .row .ty')].map((e) => e.className + '=' + getComputedStyle(e).backgroundColor))]");
+    t.check('the type badges filled by type: 일간 green, 주간 orange, 이벤트 pink, 목표 gold', badge.some((b) => /t-daily=rgb\(111, 211, 138\)/.test(b)) && badge.some((b) => /t-weekly=rgb\(255, 154, 60\)/.test(b))
+      && badge.some((b) => /t-event(-weekly)?=rgb\(255, 143, 200\)/.test(b)) && badge.some((b) => /t-goal=rgb\(255, 211, 74\)/.test(b)), JSON.stringify(badge));
+    await shot('all-presets');
+    cfg.char = chars[3];
+    view();
+    await settle();
+
+    // ------------------------------------------------------------- 잠금 때 짧게
+    feed({ type: 'window', expanded: true, align: 'right', text: 100, wside: 'left', width: 300, defWidth: 260, valign: 'top', short: true });
+    await settle();
+    let sh = await rowsText();
+    const vis = async () => js("['.head', '#groups', '#foot'].map((s) => getComputedStyle(document.querySelector(s)).display)");
+    t.check('짧게: no header, no 모아보기, no reset line', (await vis()).every((d) => d === 'none'));
+    t.check('...the first 3 필수 not done, in list order', sh.join() === '검은 덩어리 정화,던전,필드 보스', JSON.stringify(sh));
+    await shot('short');
+    // 작고 짧게: what main.js does while locked with both on - 배율 and 글자 at their smallest (70 % / 80 %)
+    win.webContents.setZoomFactor(0.7);
+    feed({ type: 'window', expanded: true, align: 'right', text: 80, wside: 'left', width: 300, defWidth: 260, valign: 'top', short: true });
+    await settle();
+    t.check('작고 짧게: still the same 3, smaller', (await rowsText()).join() === '검은 덩어리 정화,던전,필드 보스');
+    await shot('small-short');
+    win.webContents.setZoomFactor(1);
+    feed({ type: 'window', expanded: true, align: 'right', text: 100, wside: 'left', width: 300, defWidth: 260, valign: 'top', short: true });
+    await settle();
+    store.setCount(chars[3], P['던전'], 3);         // done some other way
+    view();
+    await settle();
+    sh = await rowsText();
+    t.check('...one done: the next comes up', sh.join() === '검은 덩어리 정화,필드 보스,이벤트 출석', JSON.stringify(sh));
+    for (const id of store.rows(chars[3]).map((r) => r.id)) store.setCount(chars[3], id, 99);
+    view();
+    await settle();
+    t.check('...all done: one dim line "남은 숙제 없음" (the window does not vanish)', (await rowsText()).length === 0
+      && await js("document.querySelector('#list .empty').textContent") === '남은 숙제 없음');
+    await shot('short-none');
+    feed({ type: 'window', expanded: true, align: 'right', text: 100, wside: 'left', width: 300, defWidth: 260, valign: 'top', short: false });
+    await settle();
+    t.check('unlocked: the whole list and header back', (await rowsText()).length === 7 && (await vis()).every((d) => d !== 'none'));
+    cfg.char = chars[0];
+    view();
+    await settle();
 
     // ------------------------------------------------------------- both width bars (floating over the game)
     // (개발담당 1's fix, the same in all three apps: the window keeps its width, the content steps 8 px in from the

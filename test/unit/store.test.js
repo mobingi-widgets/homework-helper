@@ -192,6 +192,93 @@ t.check('an unknown id in the file does not break the view', (() => { st.data().
   t.check('...counting on from there: 2/7, kept under the new goal', a.count(X, D2) === 2 && a.data().progress[X][D2].g === 7);
 }
 
+// ---------------------------------------------------------------- a first colour (presets edition 3)
+{
+  const fc = path.join(dir, 'colours.json');
+  const C1 = { edition: 3, items: [{ id: D1, name: '레이드', type: 'weekly', kind: 'check', color: 'red' }, { id: D2, name: '목표', type: 'goal', kind: 'check' }] };
+  let a = S.create({ file: fc, presets: C1, now: () => now });
+  t.check('an app task\'s first colour shows when the user picked none', a.task(D1).color === 'red' && a.task(D2).color === null);
+  a.setLook(D1, { color: null });
+  t.check('...기본 (the text colour) picked over it: kept as a choice (none), not the first colour', a.task(D1).color === null && a.data().looks[D1].color === 'none');
+  a.setLook(D1, { color: 'red' });
+  t.check('...picking its own colour again: nothing kept', !a.data().looks[D1]);
+  a.setLook(D1, { color: 'teal' });
+  const C2 = { edition: 4, items: [{ ...C1.items[0], color: 'blue' }, C1.items[1]] };
+  a = S.create({ file: fc, presets: C2, now: () => now });
+  t.check('a later edition changes the first colour: the user\'s pick still wins', a.task(D1).color === 'teal');
+  a.setLook(D1, { color: 'blue' });
+  t.check('...back to the (new) own colour: nothing kept, follows editions again', !a.data().looks[D1] && a.task(D1).color === 'blue');
+  const v = a.addVariant(D1, '보스');
+  t.check('a 메모 변형 starts with the app task\'s colour (and follows it)', a.task(v.id).color === 'blue' && !a.data().looks[v.id]);
+}
+
+// ---------------------------------------------------------------- 메모 변형 (an app task + a memo)
+{
+  const fv = path.join(dir, 'variants.json');
+  const R1 = { edition: 1, items: [{ id: D1, name: '레이드', type: 'weekly', kind: 'count', goal: 1, icon: 'raid' }, { id: D2, name: '어비스', type: 'weekly', kind: 'check' }] };
+  let a = S.create({ file: fv, presets: R1, now: () => now });
+  const [X, Y] = a.view().chars.map((c) => c.id);
+  a.setLook(D1, { color: 'red' });
+  const v1 = a.addVariant(D1, '화이트 서큐버스');
+  const v2 = a.addVariant(D1, '다른 보스');
+  const tv = a.task(v1.id);
+  t.check('메모 붙여 복제: a custom id, base = the app task, its name / type / goal, its memo', v1.ok && S.isCustom(v1.id) && tv.base === D1 && tv.variant
+    && tv.name === '레이드' && tv.type === 'weekly' && tv.goal === 1 && tv.memo === '화이트 서큐버스' && !tv.builtin);
+  t.check('...its look starts as the app task\'s (icon, colour)', tv.icon === 'raid' && tv.color === 'red');
+  t.check('...only on an app task', !a.addVariant(v1.id, 'x').ok && !a.addVariant('default-nope', 'x').ok);
+  for (const id of [D1, v1.id, v2.id]) a.place(X, id);
+  a.place(Y, v1.id);
+  t.check('the app task and two of its variants on one character; one variant on another', a.rows(X).length === 3 && a.rows(Y).length === 1);
+  a.editTask(v1.id, { name: '바꿈', type: 'daily', kind: 'count', goal: 9, memo: '화이트 서큐버스 하드' });
+  const e1 = a.task(v1.id);
+  t.check('a variant edits its memo only (name / type / goal stay the app task\'s)', e1.memo === '화이트 서큐버스 하드' && e1.name === '레이드' && e1.type === 'weekly' && e1.goal === 1);
+  t.check('...its look is its own', a.setLook(v1.id, { color: 'teal' }).ok && a.task(v1.id).color === 'teal' && a.task(D1).color === 'red');
+  a.setCount(X, v1.id, 1);
+  // a newer edition: the app task retuned (goal 1 -> 3) - the variant follows, progress kept by the integer rule
+  const R2 = { edition: 2, items: [{ id: D1, name: '레이드 (노멀)', type: 'weekly', kind: 'count', goal: 3, icon: 'raid' }, R1.items[1]] };
+  a = S.create({ file: fv, presets: R2, now: () => now });
+  const e2 = a.task(v1.id);
+  t.check('edition 2 renames / retunes the app task: the variant follows (name, goal), its memo stays', e2.name === '레이드 (노멀)' && e2.goal === 3 && e2.memo === '화이트 서큐버스 하드');
+  t.check('...the count kept by the same rule as any 수량형 retune (1/1 -> 1/3)', a.count(X, v1.id) === 1);
+  t.check('...the snapshot in the file updated too', JSON.parse(fs.readFileSync(fv, 'utf8')).custom.find((c) => c.id === v1.id).name === '레이드 (노멀)');
+  const c2 = a.cloneTask(v1.id);
+  t.check('a variant copied: another variant of the same app task, the memo and look along', c2.ok && a.task(c2.id).base === D1 && a.task(c2.id).memo === '화이트 서큐버스 하드'
+    && a.task(c2.id).color === 'teal');
+  // a later edition drops the app task: the variant stays, greyed, as it last was
+  const R3 = { edition: 3, items: [R1.items[1]] };
+  a = S.create({ file: fv, presets: R3, now: () => now });
+  const g = a.rows(X).find((r) => r.id === v1.id);
+  t.check('the app task dropped: the variant still listed, greyed, its last name and memo', g && g.gone && g.name === '레이드 (노멀)' && g.memo === '화이트 서큐버스 하드');
+  t.check('...takes no progress, can be removed', !a.toggle(X, v1.id).ok && a.removeTask(v1.id).ok && !a.rows(Y).some((r) => r.id === v1.id));
+}
+
+// ---------------------------------------------------------------- an app task changes its type (사냥터 주간 5 -> 일간 수행형)
+{
+  const ft = path.join(dir, 'type-change.json');
+  const T1 = { edition: 2, items: [{ id: D1, name: '사냥터', type: 'weekly', kind: 'count', goal: 5 }] };
+  const T2 = { edition: 3, items: [{ id: D1, name: '사냥터', type: 'daily', kind: 'check' }] };
+  let tnow = KST('2026-12-01T10:00:00');            // a Tuesday: the week began Monday 06:00, the day today 06:00
+  let a = S.create({ file: ft, presets: T1, now: () => tnow });
+  const [X, Y] = a.view().chars.map((c) => c.id);
+  a.place(X, D1); a.place(Y, D1);
+  a.setCount(X, D1, 5); a.setCount(Y, D1, 2);
+  a = S.create({ file: ft, presets: T2, now: () => tnow });
+  t.check('주간 -> 일간: the cycle follows the new type - kept in this week (Monday), read today: a new day, 0', a.count(X, D1) === 0 && a.count(Y, D1) === 0);
+  a.toggle(X, D1);
+  t.check('...checked today: done, kept under the new kind and period', a.count(X, D1) === 1 && a.data().progress[X][D1].k === 'check' && a.data().progress[X][D1].g === 1);
+  tnow = KST('2026-12-02T06:00:00');
+  t.check('...the next day at 06:00: 0 again (일간)', a.count(X, D1) === 0);
+  // on the Monday itself the week and the day start at the same moment: the integer rule then
+  const fm = path.join(dir, 'type-change-monday.json');
+  tnow = KST('2026-11-30T10:00:00');
+  a = S.create({ file: fm, presets: T1, now: () => tnow });
+  const [Z, Q] = a.view().chars.map((c) => c.id);
+  a.place(Z, D1); a.place(Q, D1);
+  a.setCount(Z, D1, 5); a.setCount(Q, D1, 2);
+  a = S.create({ file: fm, presets: T2, now: () => tnow });
+  t.check('...on a Monday (same period start): the integer rule - 5/5 done stays done, 2/5 stays not done', a.count(Z, D1) === 1 && a.count(Q, D1) === 0);
+}
+
 // ---------------------------------------------------------------- 모아보기 · progress (the fill)
 const R = (type, n, goal, level = 'must', extra = {}) => ({ type, n, goal, pct: Math.min(1, n / goal), done: n >= goal, level, gone: false, past: false, ...extra });
 const sample = [R('daily', 3, 7), R('daily', 1, 1), R('weekly', 0, 1), R('event-weekly', 1, 2), R('event', 1, 1), R('daily', 0, 1, 'want'), R('daily', 0, 1, 'skip'),
