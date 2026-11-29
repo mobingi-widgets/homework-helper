@@ -1,0 +1,4 @@
+/* the confirm card (confirm-ui.js): the shared dialog card (shared/update.css) plus the one thing it has not - a red
+   button for what cannot be undone */
+.grow { flex: 1; }
+button.primary.danger { background: #d8493d; border-color: #d8493d; color: #fff; }

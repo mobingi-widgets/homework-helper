@@ -22,7 +22,8 @@
    "name": "검은 구멍",
    "type": "daily",
    "kind": "count",
-   "goal": 1
+   "goal": 1,
+   "icon": "blackhole"
   },
   {
    "id": "default-9f2d47b0-bcf2-4fb5-9c12-beea2dbcd059",
@@ -74,7 +75,8 @@
    "name": "사냥터",
    "type": "weekly",
    "kind": "count",
-   "goal": 5
+   "goal": 5,
+   "icon": "huntingground"
   },
   {
    "id": "default-bed67046-87fc-4c5c-be23-207322a21b78",
@@ -105,14 +107,16 @@
    "name": "소환결계",
    "type": "weekly",
    "kind": "count",
-   "goal": 1
+   "goal": 1,
+   "icon": "summonbarrier"
   },
   {
    "id": "default-2a974c23-509e-4856-98bc-0fd67bbc9a2e",
    "name": "뱅가드 브리치",
    "type": "weekly",
    "kind": "count",
-   "goal": 3
+   "goal": 3,
+   "icon": "vanguardbreach"
   },
   {
    "id": "default-adc574d9-3787-430e-9fbb-f9bf847fa802",

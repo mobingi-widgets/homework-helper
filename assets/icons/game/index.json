@@ -160,6 +160,26 @@
     {
       "id": "exit",
       "label": "게임 종료"
+    },
+    {
+      "id": "huntingground",
+      "label": "사냥터(여신상)"
+    },
+    {
+      "id": "summonbarrier",
+      "label": "불길한 소환의 결계(부유석)"
+    },
+    {
+      "id": "blackhole",
+      "label": "검은 구멍"
+    },
+    {
+      "id": "daydungeon",
+      "label": "요일 던전"
+    },
+    {
+      "id": "vanguardbreach",
+      "label": "뱅가드 브리치"
     }
   ]
 }

@@ -41,7 +41,7 @@ let now = KST('2026-11-30T10:00:00');
 const file = path.join(dir, 'homework.json');
 let st = S.create({ file, presets: P1, now: () => now });
 let v = st.view();
-t.check('first run: 6 characters 캐릭터 1..6, char-{uuid} ids', v.chars.length === 6 && v.chars[0].name === '캐릭터 1' && v.chars[5].name === '캐릭터 6'
+t.check('first run: 2 characters 본캐 / 부캐, char-{uuid} ids', v.chars.length === 2 && v.chars[0].name === '본캐' && v.chars[1].name === '부캐'
   && v.chars.every((c) => UUID.test(c.id.replace(/^char-/, ''))));
 const [A, B] = v.chars.map((c) => c.id);
 t.check('the catalog: the presets (builtin) first', v.catalog.length === 3 && v.catalog.every((c) => c.builtin));
@@ -133,12 +133,18 @@ t.check('several removed', rem.removed === 2 && !st.rows(A).some((r) => r.id ===
 
 // ---------------------------------------------------------------- characters
 t.check('rename: tidied, not empty', st.renameChar(A, ' 본캐 ').ok && st.view().chars[0].name === '본캐' && !st.renameChar(A, '  ').ok);
+const n2 = st.addChar();
+const n3 = st.addChar();
+t.check('add with no name: 부캐2, 부캐3 (the next free number)', n2.ok && n3.ok && st.view().chars.map((c) => c.name).slice(2).join() === '부캐2,부캐3');
+st.removeChar(n2.id);
+const n4 = st.addChar();
+t.check('...a freed number is used again', st.view().chars.find((c) => c.id === n4.id).name === '부캐2');
 st.moveChar(A, 2);
 t.check('reorder', st.view().chars[2].id === A);
-const added = st.addChar('부캐1');
-t.check('add', added.ok && st.view().chars.length === 7 && st.view().chars[6].name === '부캐1');
+const added = st.addChar('창고');
+t.check('add with a name', added.ok && st.view().chars.length === 5 && st.view().chars[4].name === '창고');
 st.removeChar(added.id);
-t.check('delete (its list and progress go)', st.view().chars.length === 6 && !st.data().lists[added.id]);
+t.check('delete (its list and progress go)', st.view().chars.length === 4 && !st.data().lists[added.id]);
 
 // ---------------------------------------------------------------- removing a custom one
 st.place(B, C);
@@ -195,7 +201,7 @@ t.check('가져오기: the exported data in place', imp.ok && st2.view().chars.m
 // ---------------------------------------------------------------- a broken file
 fs.writeFileSync(path.join(dir, 'broken.json'), '{not json');
 const st3 = S.create({ file: path.join(dir, 'broken.json'), presets: P2, now: () => now });
-t.check('a broken file: a fresh start, no exception', st3.view().chars.length === 6);
+t.check('a broken file: a fresh start, no exception', st3.view().chars.length === 2);
 t.check('...the broken one kept aside (.broken), the fresh one written', fs.readFileSync(path.join(dir, 'broken.json.broken'), 'utf8') === '{not json'
   && JSON.parse(fs.readFileSync(path.join(dir, 'broken.json'), 'utf8')).version === 1);
 const fresh = path.join(dir, 'fresh.json');

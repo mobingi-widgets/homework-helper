@@ -37,7 +37,13 @@ const NAME_MAX = 30;
 const MEMO_MAX = 200;
 const GOAL_MAX = 999;
 const CHAR_MAX = 20;
-const DEFAULT_CHARS = 6;
+// a first run: two tabs (user 2026-11-30: six at once was too much) - more with +, named 부캐2, 부캐3 ...
+const DEFAULT_CHARS = ['본캐', '부캐'];
+// a new tab's name: the first 부캐N (N from 2) no tab has
+function nextName(chars) {
+  const have = new Set(chars.map((c) => c.name));
+  for (let i = 2; ; i += 1) if (!have.has(`부캐${i}`)) return `부캐${i}`;
+}
 
 // The start (ms) of the period `type` is in at `now`, or null when it never resets.
 function periodStart(type, now = Date.now()) {
@@ -99,7 +105,7 @@ function create(o) {
 
   function fresh() {
     const chars = [];
-    for (let i = 1; i <= DEFAULT_CHARS; i++) chars.push({ id: `char-${crypto.randomUUID()}`, name: `캐릭터 ${i}` });
+    for (const name of DEFAULT_CHARS) chars.push({ id: `char-${crypto.randomUUID()}`, name });
     return { version: VERSION, chars, custom: [], lists: {}, progress: {}, looks: {} };
   }
   // A fresh start is written at once (the characters keep their ids from the first run). A file that cannot be read
@@ -238,7 +244,7 @@ function create(o) {
   function addChar(name) {
     const all = data();
     if (all.chars.length >= CHAR_MAX) return fail(`캐릭터는 ${CHAR_MAX}개까지`);
-    const c = { id: `char-${crypto.randomUUID()}`, name: clean(name, NAME_MAX) || `캐릭터 ${all.chars.length + 1}` };
+    const c = { id: `char-${crypto.randomUUID()}`, name: clean(name, NAME_MAX) || nextName(all.chars) };
     all.chars.push(c);
     return done({ id: c.id });
   }

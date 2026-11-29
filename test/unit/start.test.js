@@ -1,6 +1,6 @@
 // The app itself starts (main.js, its own Electron run): offscreen (HH_OFFSCREEN - no window, no tray icon on the screen),
 // a settings folder of its own (HH_USER_DATA), a stand-in game window (HH_GAME_RECT - no tracker, no notice). It reads
-// back: the window placed and shown (pretend), the page drawn (6 tabs, 모아보기), the ☰ menu built, 편집 모드 makes the
+// back: the window placed and shown (pretend), the page drawn (2 tabs 본캐 / 부캐, 모아보기), the ☰ menu built, 편집 모드 makes the
 // window focusable and gives it back, the data file written.
 'use strict';
 const { spawnSync } = require('child_process');
@@ -20,7 +20,7 @@ try { s = JSON.parse(fs.readFileSync(smoke, 'utf8')); } catch { /* none */ }
 t.check('started and quit by itself', r.status === 0 && !!s, `${r.status} ${(r.stderr || '').slice(-400)}`);
 if (s) {
   t.check('the window: placed on the stand-in game, shown', s.visible && s.bounds.width > 100 && s.bounds.height > 20, JSON.stringify(s.bounds));
-  t.check('the page: 6 tabs, 모아보기 3, no error', s.page && !s.page.error && s.page.tabs === 6 && s.page.groups === 3, JSON.stringify(s.page && (s.page.error || s.page.tabs)));
+  t.check('the page: 2 tabs (본캐 / 부캐), 모아보기 3, no error', s.page && !s.page.error && s.page.tabs === 2 && /본캐/.test(s.page.text) && /부캐/.test(s.page.text) && s.page.groups === 3, JSON.stringify(s.page && (s.page.error || s.page.tabs)));
   t.check('...a new character list is empty: the hint', s.page && s.page.rows === 0 && /편집 모드/.test(s.page.text));
   t.check('the ☰ menu builds (편집 모드, 보기, 표시 ..., 개발 버전)', Array.isArray(s.menu) && s.menu.includes('편집 모드') && s.menu.includes('보기'), JSON.stringify(s.menu));
   t.check('편집 모드: focusable, given back after', s.focusable === true && s.after === false);

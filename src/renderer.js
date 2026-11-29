@@ -548,6 +548,75 @@ $('tabs').addEventListener('contextmenu', (e) => {
   tipFor(null);
   ui('tab-menu', t.dataset.id);
 });
+// A tab dragged to a new place (user 2026-11-30), in or out of 편집 모드: press and move 5 px = a drag (a press alone
+// stays a tab click); a bar shows where it goes; let go off the tab row or Esc = nothing. The ☰ drag (the window) is
+// its own button; while locked the overlay takes no mouse at all.
+let tabDrag = null;           // { id, from, x, on, slot }
+function tabSlot(clientX) {
+  const tabs = [...$('tabs').querySelectorAll('.ctab[data-id]')];
+  let k = tabs.length;
+  for (let i = 0; i < tabs.length; i += 1) {
+    const b = tabs[i].getBoundingClientRect();
+    if (clientX < b.left + b.width / 2) { k = i; break; }
+  }
+  return { k, tabs };
+}
+function showTabSlot(k, tabs) {
+  let bar = $('tabdrop');
+  if (k == null) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = el('i', 'tabdrop'); bar.id = 'tabdrop'; document.body.append(bar); }
+  const ref = tabs[Math.min(k, tabs.length - 1)].getBoundingClientRect();
+  const x = k < tabs.length ? ref.left - 2 : ref.right + 1;
+  bar.style.left = `${Math.round(x)}px`;
+  bar.style.top = `${Math.round(ref.top)}px`;
+  bar.style.height = `${Math.round(ref.height)}px`;
+}
+function overTabs(e) {
+  const b = $('tabs').getBoundingClientRect();
+  return e.clientX >= b.left - 8 && e.clientX <= b.right + 8 && e.clientY >= b.top - 10 && e.clientY <= b.bottom + 10;
+}
+function endTabDrag(e, cancel) {
+  const d = tabDrag;
+  tabDrag = null;
+  showTabSlot(null);
+  document.body.classList.remove('dragging');
+  if (!d || !d.on) return;
+  blockUntil = Date.now() + 250;       // the release is not a tab click
+  if (cancel || !e || !overTabs(e)) return;
+  const { k } = tabSlot(e.clientX);
+  const to = k > d.from ? k - 1 : k;
+  if (to !== d.from) act('char-move', { char: d.id, to });
+}
+$('tabs').addEventListener('pointerdown', (e) => {
+  const t = e.target.closest('.ctab[data-id]');
+  if (!t || e.button !== 0 || blocked() || renaming) return;
+  const tabs = [...$('tabs').querySelectorAll('.ctab[data-id]')];
+  tabDrag = { id: t.dataset.id, from: tabs.indexOf(t), x: e.clientX, on: false };
+  try { t.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+});
+$('tabs').addEventListener('pointermove', (e) => {
+  if (!tabDrag) return;
+  if (!tabDrag.on) {
+    if (Math.abs(e.clientX - tabDrag.x) < DRAG_PX) return;
+    tabDrag.on = true;
+    tipFor(null);
+    document.body.classList.add('dragging');
+  }
+  if (overTabs(e)) { const s = tabSlot(e.clientX); showTabSlot(s.k, s.tabs); } else showTabSlot(null);
+});
+$('tabs').addEventListener('pointerup', (e) => endTabDrag(e, false));
+$('tabs').addEventListener('pointercancel', () => endTabDrag(null, true));
+// (the Esc that cancels a drag ends there - it must not also leave 편집 모드)
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && tabDrag) { e.preventDefault(); e.stopImmediatePropagation(); endTabDrag(null, true); }
+}, true);
+// tests: a tab dropped at slot k (0 = before the first tab, n = after the last)
+window.__tabDrop = (id, k) => {
+  const ids = V.chars.map((c) => c.id);
+  const from = ids.indexOf(id);
+  const to = k > from ? k - 1 : k;
+  if (to !== from) act('char-move', { char: id, to });
+};
 function startRename(id) {
   if (!editing) { pendingRename = id; ui('edit', true); return; }     // the window takes the keyboard first
   renaming = id;

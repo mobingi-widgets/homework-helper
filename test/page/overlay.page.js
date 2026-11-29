@@ -1,6 +1,6 @@
 // The overlay page (index.html + renderer.js), offscreen, with a stand-in main: a real store (a temp file, the real
 // presets) and main.js's own OPS (pulled out with extract.js) - what the page sends is applied and the view comes back.
-// Made-up characters only (본캐 / 부캐1 / 부캐2 ...).
+// Made-up characters only (본캐 / 부캐 / 부캐2 / 부캐3 - a first run's two and two added with +).
 // - normal: tabs, rows (수행형 box, 수량형 − n/N), a click = done / +1, − = −1; the fill (row, 모아보기 buttons, tabs)
 // - 모아보기 모두 / 주간 / 일일: the rows shown, kept (ui 'group')
 // - 편집 모드: click / Ctrl / Shift selection, Ctrl+A = the shown rows only, Ctrl+C, another tab, Ctrl+V (skipped ones
@@ -34,8 +34,8 @@ app.whenReady().then(async () => {
     const P = Object.fromEntries(store.catalog().map((x) => [x.name, x.id]));
 
     // made-up characters, a list each, progress: 0 % / some / all of 일일
+    store.addChar(); store.addChar();             // a first run has 본캐 / 부캐; + adds 부캐2, 부캐3
     const chars = store.view().chars.map((c) => c.id);
-    ['본캐', '부캐1', '부캐2'].forEach((n, i) => store.renameChar(chars[i], n));
     const daily = ['일일 미션 보상', '던전', '검은 구멍', '연금술', '아르바이트·사이드 퀘스트'];
     const weekly = ['주간 미션 보상', '필드 보스', '레이드', '어비스', '심층 던전', '이벤트 출석'];
     for (const c of chars.slice(0, 3)) for (const n of [...daily, ...weekly]) store.place(c, P[n]);
@@ -78,7 +78,7 @@ app.whenReady().then(async () => {
 
     // ------------------------------------------------------------- normal
     const tabs = await js("[...document.querySelectorAll('.ctab')].map((e) => e.textContent)");
-    t.check('6 tabs, made-up names, no numbers on them', tabs.length === 6 && tabs[0] === '본캐' && tabs[3] === '캐릭터 4', JSON.stringify(tabs));
+    t.check('4 tabs (본캐 / 부캐 / 부캐2 / 부캐3), no numbers on them', tabs.join() === '본캐,부캐,부캐2,부캐3', JSON.stringify(tabs));
     let names = await rowsText();
     t.check('rows in the list order; 안 함 hidden; 관심 shown', names[0] === '일일 미션 보상' && names[1] === '은동전 모두 쓰기' && !names.includes('검은 구멍')
       && names.includes('아르바이트·사이드 퀘스트'), JSON.stringify(names));
@@ -152,7 +152,7 @@ app.whenReady().then(async () => {
     await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }))");
     const clip = await js('window.__hh.clip()');
     t.check('Ctrl+C: their tasks and levels, in order (in the page only)', clip.length === shownDaily && clip.every((e) => e.id && e.level));
-    // to 캐릭터 4 (empty) and 부캐2 (has them all)
+    // to 부캐3 (empty) and 부캐2 (has them all)
     await js("document.querySelectorAll('.ctab')[3].click()");
     await settle();
     await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true }))");
@@ -197,6 +197,39 @@ app.whenReady().then(async () => {
     await js("(() => { const i = document.querySelector('.ctab input'); i.value = '창고 캐릭터'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()");
     await settle();
     t.check('a new name: taken', store.view().chars[2].name === '창고 캐릭터');
+
+    // ------------------------------------------------------------ a tab dragged
+    const tabDrag = (from, toSlot, opts = {}) => js(`(() => {
+      const tabs = [...document.querySelectorAll('.ctab[data-id]')];
+      const a = tabs[${from}].getBoundingClientRect();
+      const ref = tabs[Math.min(${toSlot}, tabs.length - 1)].getBoundingClientRect();
+      const x = ${toSlot} < tabs.length ? ref.left + 2 : ref.right - 2;
+      const y = a.top + a.height / 2;
+      const P = (type, cx, cy, target) => (target || tabs[${from}]).dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: cx, clientY: cy, button: 0, pointerId: 1 }));
+      P('pointerdown', a.left + a.width / 2, y);
+      P('pointermove', a.left + a.width / 2 + 3, y, document.getElementById('tabs'));
+      P('pointermove', x, y, document.getElementById('tabs'));
+      const bar = !!document.getElementById('tabdrop');
+      ${opts.esc ? "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));" : ''}
+      P('pointerup', x, ${opts.off ? 'y + 200' : 'y'}, document.getElementById('tabs'));
+      return bar;
+    })()`);
+    const order = () => store.view().chars.map((c) => c.name).join();
+    const was = order();
+    t.check('a tab pressed and moved: the drop bar shows', await tabDrag(0, 3, { esc: true }));
+    await settle();
+    t.check('...Esc: nothing moves', order() === was, order());
+    await tabDrag(0, 3, { off: true });
+    await settle();
+    t.check('...let go off the tab row: nothing moves', order() === was, order());
+    await tabDrag(0, 3);
+    await settle();
+    t.check('본캐 dragged before the 4th tab: third now; its list goes with it (by id)', order() === '부캐,창고 캐릭터,본캐,부캐3'
+      && store.rows(chars[0]).some((r) => r.id === coin), order());
+    await shot('tab-dragged');
+    await js(`window.__tabDrop(${JSON.stringify(chars[0])}, 0)`);
+    await settle();
+    t.check('...and back to the front', order() === was, order());
 
     // ------------------------------------------------------------- form
     await js("document.getElementById('b-new').click()");

@@ -372,7 +372,7 @@ function raise() {
   if (ctx && ctx.isOpen()) return;
   win.setAlwaysOnTop(true, 'screen-saver');
   win.moveTop();
-  const up = [uui && uui.keepTop(), consent.keepTop(), logUi && logUi.keepTop()];
+  const up = [uui && uui.keepTop(), consent.keepTop(), logUi && logUi.keepTop(), confirmUi && confirmUi.keepTop()];
   if (up.some(Boolean)) {
     for (const w of [tipWin, toast && toast.window()]) if (w && !w.isDestroyed() && w.isVisible()) w.moveTop();
   }
@@ -654,7 +654,7 @@ function tabMenuItems(cid) {
     { type: 'item', id: 'right', label: '뒤로', disabled: i === all.length - 1 },
     { type: 'item', id: 'add', label: '캐릭터 추가', disabled: all.length >= storeLib.CHAR_MAX },
     { type: 'sep' },
-    { type: 'item', id: 'delete', label: '캐릭터 삭제', disabled: all.length <= 1, tip: '이 캐릭터의 숙제 목록과 기록이 지워집니다' },
+    { type: 'item', id: 'delete', label: '캐릭터 삭제', disabled: all.length <= 1, tip: all.length <= 1 ? '마지막 캐릭터는 지울 수 없습니다' : '숙제 목록과 진행 기록이 같이 지워집니다 — 한 번 더 묻습니다' },
   ];
 }
 function tabMenuAct(cid, id) {
@@ -664,25 +664,34 @@ function tabMenuAct(cid, id) {
   else if (id === 'left') doOp({ op: 'char-move', char: cid, to: i - 1 });
   else if (id === 'right') doOp({ op: 'char-move', char: cid, to: i + 1 });
   else if (id === 'add') { const r = doOp({ op: 'char-add' }); if (r && r.ok) toPage({ type: 'rename', char: r.id }); }
-  else if (id === 'delete') setTimeout(() => openMenu(() => deleteConfirmItems(cid), (x) => deleteConfirmAct(cid, x)), 0);
+  else if (id === 'delete') askDeleteChar(cid);
   return false;
 }
-function deleteConfirmItems(cid) {
-  const c = store.view().chars.find((x) => x.id === cid);
-  return [
-    { type: 'title', label: `'${c ? c.name : '?'}' 삭제` },
-    { type: 'info', label: '숙제 목록과 기록이 지워집니다 (되돌릴 수 없음)' },
-    { type: 'item', id: 'yes', label: '삭제', danger: true },
-    { type: 'item', id: 'no', label: '취소' },
-  ];
-}
-function deleteConfirmAct(cid, id) {
-  if (id === 'yes') {
-    const r = store.removeChar(cid);
-    if (!r.ok) say(r.why, 'warn');
-    pushView();
+// 캐릭터 삭제: a modal card (user 2026-11-30 - the other overlays' dialog card, confirm-ui.js); 취소 is the default.
+// The last tab cannot go (greyed in its menu, store.removeChar refuses too).
+let confirmUi = null;
+function confirmCard() {
+  if (!confirmUi) {
+    confirmUi = require('./confirm-ui').create({ zoom: () => baseZoom, near: () => gameRectDip(), avoid: overlayRects, title: NAME,
+      onClose: () => { toPage({ type: 'menu', open: false }); if (editing && win && !win.isDestroyed()) win.focus(); } });
   }
-  return false;
+  return confirmUi;
+}
+function deleteModel(cid) {
+  const c = store.view().chars.find((x) => x.id === cid);
+  if (!c) return null;
+  const n = c.rows.length;
+  return { title: `${c.name} 삭제`, body: n ? `숙제 ${n}개와 진행 기록이 같이 지워집니다.` : '이 캐릭터 탭이 지워집니다.', yes: '삭제', danger: true };
+}
+async function askDeleteChar(cid) {
+  const m = deleteModel(cid);
+  if (!m) return;
+  toPage({ type: 'menu', open: true });          // the overlay takes no clicks while the card is up
+  const yes = await confirmCard().ask(m);
+  if (!yes) return;
+  const r = store.removeChar(cid);
+  if (!r.ok) say(r.why, 'warn');
+  pushView();
 }
 
 // a catalog task's right-click (편집 모드): 넣기 / 고치기 / 복제 / 지우기 - the app's own: 넣기 and 복제 only
@@ -933,7 +942,7 @@ if (!app.requestSingleInstanceLock()) {
       win, zoom: () => zoom, ipc: ipcMain, toPage,
       enabled: () => cfg.lock === true, save: (on) => saveCfg({ lock: on }),
       appMode: () => appMode,
-      blocked: () => !!(ctx && ctx.isOpen()) || isDragging() || sizing || editing,
+      blocked: () => !!(ctx && ctx.isOpen()) || isDragging() || sizing || editing || !!(confirmUi && confirmUi.isOpen()),
       onState: () => {},
       opacity: () => cfg.opacity || 1, side: () => (cfg.align === 'left' ? 'left' : 'right'),
     });

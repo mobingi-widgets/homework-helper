@@ -309,3 +309,5 @@ input { user-select: text; }
 .ctab { padding: 0 5px; text-overflow: clip; }
 .ctab.on { text-overflow: ellipsis; }
 .form .icons { flex: 1; min-width: 0; }
+/* a tab being dragged: where it goes */
+.tabdrop { position: fixed; z-index: 20; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--yellow); pointer-events: none; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
