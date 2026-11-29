@@ -1,0 +1,165 @@
+{
+  "note": "마비노기 모바일 게임 메뉴 아이콘을 본떠 만든 팬 창작 SVG — 문제가 되면 바로 내림",
+  "icons": [
+    {
+      "id": "cashshop",
+      "label": "캐시샵"
+    },
+    {
+      "id": "event",
+      "label": "이벤트"
+    },
+    {
+      "id": "notice",
+      "label": "공지사항"
+    },
+    {
+      "id": "mail",
+      "label": "우편함"
+    },
+    {
+      "id": "guide",
+      "label": "성장 가이드"
+    },
+    {
+      "id": "character",
+      "label": "캐릭터"
+    },
+    {
+      "id": "bag",
+      "label": "가방"
+    },
+    {
+      "id": "crafting",
+      "label": "크래프팅"
+    },
+    {
+      "id": "alchemy",
+      "label": "연금술"
+    },
+    {
+      "id": "hint",
+      "label": "플레이 힌트"
+    },
+    {
+      "id": "quest",
+      "label": "퀘스트"
+    },
+    {
+      "id": "parttime",
+      "label": "아르바이트"
+    },
+    {
+      "id": "mission",
+      "label": "미션"
+    },
+    {
+      "id": "trade",
+      "label": "거래소"
+    },
+    {
+      "id": "settings",
+      "label": "환경 설정"
+    },
+    {
+      "id": "fieldboss",
+      "label": "필드 보스"
+    },
+    {
+      "id": "abyss",
+      "label": "어비스"
+    },
+    {
+      "id": "dungeon",
+      "label": "던전"
+    },
+    {
+      "id": "saga",
+      "label": "메모리얼 사가"
+    },
+    {
+      "id": "raid",
+      "label": "레이드"
+    },
+    {
+      "id": "nightmare",
+      "label": "나이트메어 드릴"
+    },
+    {
+      "id": "achievement",
+      "label": "업적"
+    },
+    {
+      "id": "codex",
+      "label": "도감"
+    },
+    {
+      "id": "pass",
+      "label": "모험가 패스"
+    },
+    {
+      "id": "lifechallenge",
+      "label": "판타지 라이프 챌린지"
+    },
+    {
+      "id": "mount",
+      "label": "탈것과 펫"
+    },
+    {
+      "id": "friend",
+      "label": "친구"
+    },
+    {
+      "id": "guild",
+      "label": "길드"
+    },
+    {
+      "id": "stellagram",
+      "label": "스텔라그램"
+    },
+    {
+      "id": "soulstream",
+      "label": "소울스트림"
+    },
+    {
+      "id": "appearance",
+      "label": "외모 바꾸기/환생"
+    },
+    {
+      "id": "storage",
+      "label": "보관함"
+    },
+    {
+      "id": "myhome",
+      "label": "마이홈"
+    },
+    {
+      "id": "photo",
+      "label": "촬영 모드"
+    },
+    {
+      "id": "help",
+      "label": "도움말"
+    },
+    {
+      "id": "ranking",
+      "label": "랭킹"
+    },
+    {
+      "id": "sidegame",
+      "label": "사이드 게임"
+    },
+    {
+      "id": "attendance",
+      "label": "출석부"
+    },
+    {
+      "id": "benefit",
+      "label": "나의 혜택"
+    },
+    {
+      "id": "exit",
+      "label": "게임 종료"
+    }
+  ]
+}

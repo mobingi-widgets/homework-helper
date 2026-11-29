@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="notice-version" content="1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-1PKXk10vqcNDlfz2MQiZE/spAWYa3siael28NmywQy0='">
+<title>숙제도우미 — 이용 안내</title>
+<link rel="stylesheet" href="notice.css">
+<!-- Keep these styles in the signed notice so older versions can show them before an update. -->
+<style>
+  main { padding: 18px 22px 14px; word-break: keep-all; }
+  h1 { font-size: 21px; line-height: 1.35; }
+  .lead { margin: 4px 0 12px; }
+  .summary { margin: 0; padding: 2px 14px; border: 1px solid #354253; border-radius: 10px; background: #1b232e; }
+  .summary div { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); gap: 10px; padding: 7px 0; }
+  .summary div + div { border-top: 1px solid #354253; }
+  .summary dt { color: #b9ddff; font-weight: 700; }
+  .summary dd { margin: 0; }
+  h2 { color: #ffd34a; }
+  li { margin: 4px 0; }
+  code { overflow-wrap: anywhere; }
+  footer { flex-wrap: wrap; align-items: center; }
+  footer .ver { color: #a0aab9; }
+  #buttons { flex-wrap: wrap; justify-content: flex-end; }
+  button.primary { background: #126e60; border-color: #248c7b; }
+  button:focus-visible { outline: 2px solid #b9ddff; outline-offset: 2px; }
+  @media (max-width: 370px) {
+    main, footer { padding-left: 14px; padding-right: 14px; }
+    .summary div { grid-template-columns: 1fr; gap: 2px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>숙제도우미를 켜면</h1>
+  <p class="lead">캐릭터별 숙제 체크리스트를 게임 창 위에 띄웁니다. 체크와 횟수는 사용자가 직접 누릅니다.</p>
+  <dl class="summary">
+    <div>
+      <dt>게임</dt>
+      <dd>게임 창의 위치·크기와 활성 여부만 확인합니다. <b>게임 파일·메모리·통신에는 접근하지 않습니다.</b></dd>
+    </div>
+    <div>
+      <dt>이 PC</dt>
+      <dd>캐릭터 탭·숙제 목록·진행 기록·설정·앱 로그(30일)를 이 PC에만 저장합니다.</dd>
+    </div>
+    <div>
+      <dt>외부 연결</dt>
+      <dd><b>없습니다.</b> 이 판은 업데이트 확인도 하지 않습니다. 사용 통계나 추적 데이터를 보내지 않습니다.</dd>
+    </div>
+  </dl>
+
+  <h2>비공식 팬 도구</h2>
+  <ul>
+    <li>개인이 만들었으며 넥슨과 관계가 없습니다. 있는 그대로 제공되며, 게임 이용 규칙을 지키는 것은 사용자의 책임입니다.</li>
+    <li>숙제 아이콘은 마비노기 모바일 게임 메뉴 아이콘을 본떠 만든 팬 창작입니다. 문제가 되면 바로 내립니다.</li>
+  </ul>
+
+  <h2>게임 창</h2>
+  <ul>
+    <li>PowerShell로 Windows에 게임 창 정보를 조회해 오버레이를 맞춥니다. 게임 클라이언트를 변경하지 않습니다.</li>
+    <li>평소에는 키보드 입력을 가져가지 않습니다. <b>편집 모드</b>일 때만 이름 입력과 단축키를 위해 키보드를 받고, 끝내면 돌려줍니다. 목록 밖 클릭은 게임으로 그대로 갑니다.</li>
+  </ul>
+
+  <h2>이 PC에 저장하는 정보</h2>
+  <ul>
+    <li><code>%APPDATA%\homework-helper\homework.json</code> — 캐릭터 탭 이름, 숙제 목록, 내가 만든 숙제, 체크·횟수 기록, 아이콘·색.</li>
+    <li><code>%APPDATA%\homework-helper\</code>에 화면 설정과 안내 판·동의 시각을 저장합니다.</li>
+    <li>앱 로그 — 오류의 자세한 내용을 <code>%APPDATA%\homework-helper\logs\</code>에 하루 한 파일로 남기고, 30일이 지나면 지웁니다. 캐릭터 이름과 숙제 이름은 넣지 않습니다. ☰ → <b>앱 로그 보기</b>에서 볼 수 있습니다.</li>
+    <li>다른 오버레이와 겹치지 않도록 <code>%APPDATA%\mabimo-overlays\homework-helper.json</code>에 창 위치를 기록합니다.</li>
+    <li>☰ → <b>부팅 시 자동 실행</b>을 켰을 때만 현재 사용자의 Windows 시작 항목 하나(<code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>의 <code>mobingi-homework-helper</code>)를 만듭니다. 처음엔 꺼져 있습니다.</li>
+    <li>☰ → <b>내보내기</b> 파일은 사용자가 고른 곳에 저장합니다.</li>
+  </ul>
+
+  <h2>다시 보기와 삭제</h2>
+  <ul>
+    <li>☰ → <b>이용 안내 보기</b>에서 다시 볼 수 있습니다.</li>
+    <li>삭제하려면 먼저 ☰ → <b>부팅 시 자동 실행</b>을 끄고, ☰ → 종료 후 프로그램 폴더와 <code>%APPDATA%\homework-helper\</code>를 지웁니다. 공용 <code>mabimo-overlays</code> 폴더에서는 <code>homework-helper.json</code> 파일만 지웁니다.</li>
+  </ul>
+</main>
+<footer>
+  <span class="ver">이용 안내 1판 · 2026-11-30</span>
+  <span id="buttons"></span>
+</footer>
+<script src="notice.js"></script>
+</body>
+</html>

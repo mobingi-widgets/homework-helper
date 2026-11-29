@@ -1,0 +1,416 @@
+// store.js - 숙제도우미's data (user 2026-11-30): the characters (tabs), the task catalog - the app's own tasks
+// (presets.json, read-only to the user) and the user's own - each character's list, and the progress. One JSON file in
+// the settings folder, written atomically (temp file + rename). Nothing here talks to the game.
+//
+// Ids (user 2026-11-30): every task has one and everything refers to tasks by it, never by name.
+//   default-{uuid}  the app's (presets.json): fixed once given - a renamed or retuned task keeps it; the user cannot
+//                   rename, retune or delete it. One dropped from a later edition stays in the lists that name it,
+//                   shown as "더 이상 제공 안 함" (nothing is deleted).
+//   custom-{uuid}   the user's: made with crypto.randomUUID, edited and deleted freely. "내 숙제로 복제" copies a default
+//                   one into a new custom id (from = where it came from).
+// Types and their resets - Korean time, UTC+9 whatever the PC's time zone: daily every 06:00, weekly Monday 06:00,
+// event-weekly Thursday 06:00; event and goal never reset (an optional due date: D-n, dimmed once past). Progress is
+// kept with the start of its period: read in a later period it is 0 - a PC off over a reset catches up by itself.
+'use strict';
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const VERSION = 1;
+const TYPES = {
+  daily: { label: '일간', every: 1, from: null },
+  weekly: { label: '주간', every: 7, from: 1 },          // Monday
+  'event-weekly': { label: '이벤트(주간)', every: 7, from: 4 },   // Thursday
+  event: { label: '이벤트', every: 0 },
+  goal: { label: '목표', every: 0 },
+};
+const TYPE_ORDER = ['daily', 'weekly', 'event-weekly', 'event', 'goal'];
+// 수행형 (a check) / 수량형 (a −/+ counter, n/N) - user 2026-11-30; both keep one integer (수행형: goal 1)
+const KINDS = { check: '수행형', count: '수량형' };
+const LEVELS = ['must', 'want', 'skip'];       // 필수 / 관심 / 안 함
+// a row's colour (user 2026-11-30): a small palette by name (the page has the shades) - none = the text colour
+const COLORS = ['gold', 'orange', 'red', 'pink', 'violet', 'blue', 'teal', 'green'];
+const ICON_ID = /^[a-z0-9-]{1,40}$/;                 // assets/icons/game/<id>.svg
+const DAY = 86400000;
+const SHIFT = 3 * 3600000;                      // 06:00 KST = 21:00 UTC the day before: + 3 h puts it at a UTC midnight
+const NAME_MAX = 30;
+const MEMO_MAX = 200;
+const GOAL_MAX = 999;
+const CHAR_MAX = 20;
+const DEFAULT_CHARS = 6;
+
+// The start (ms) of the period `type` is in at `now`, or null when it never resets.
+function periodStart(type, now = Date.now()) {
+  const t = TYPES[type];
+  if (!t || !t.every) return null;
+  const day = Math.floor((now + SHIFT) / DAY);            // days since 1970-01-01 06:00 KST's day
+  let start = day;
+  if (t.every === 7) {
+    const wd = new Date(day * DAY).getUTCDay();            // the KST weekday of that 06:00-to-06:00 day
+    start = day - ((wd - t.from + 7) % 7);
+  }
+  return start * DAY - SHIFT;
+}
+// The next reset (ms) of `type`, or null.
+function nextReset(type, now = Date.now()) {
+  const s = periodStart(type, now);
+  return s == null ? null : s + TYPES[type].every * DAY;
+}
+// A due date 'YYYY-MM-DD' -> days left (0 = today, KST; negative = past), or null.
+function daysLeft(due, now = Date.now()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(due || '');
+  if (!m) return null;
+  const end = Date.UTC(+m[1], +m[2] - 1, +m[3]);           // that KST date's midnight, as a UTC day number
+  const today = Math.floor((now + 9 * 3600000) / DAY) * DAY;
+  return Math.round((end - today) / DAY);
+}
+
+// 모아보기 (user 2026-11-30): 모두 / 주간 (주간 + 이벤트(주간)) / 일일 (일간); 이벤트 · 목표 only in 모두
+const GROUPS = ['all', 'weekly', 'daily'];
+const inGroup = (type, g) => g === 'all' || (g === 'daily' ? type === 'daily' : type === 'weekly' || type === 'event-weekly');
+// A group's progress: the mean of its 필수 rows' own (n / goal, at most 1) - each row weighs the same (a goal of 7 does
+// not outweigh a check); 관심 / 안 함, rows no longer offered and events past their due left out.
+// -> { pct 0..1 | null (none), done, total }
+function progress(rowList, g) {
+  const rs = rowList.filter((r) => r.level === 'must' && !r.gone && !r.past && r.type && inGroup(r.type, g));
+  if (!rs.length) return { pct: null, done: 0, total: 0 };
+  return { pct: rs.reduce((s, r) => s + r.pct, 0) / rs.length, done: rs.filter((r) => r.done).length, total: rs.length };
+}
+
+const isDefault = (id) => typeof id === 'string' && id.startsWith('default-');
+const isCustom = (id) => typeof id === 'string' && id.startsWith('custom-');
+const clean = (s, max) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
+
+function loadPresets(file) {
+  try {
+    const p = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return { edition: p.edition || 0, items: (p.items || []).filter((i) => isDefault(i.id) && TYPES[i.type]) };
+  } catch {
+    return { edition: 0, items: [] };
+  }
+}
+
+// create({ file (the user's data), presets ({edition, items} or a path), now? (tests) })
+function create(o) {
+  const now = o.now || Date.now;
+  const presets = typeof o.presets === 'string' ? loadPresets(o.presets) : (o.presets || { edition: 0, items: [] });
+  const byPreset = new Map(presets.items.map((i) => [i.id, { ...i, builtin: true }]));
+  let d = null;
+
+  function fresh() {
+    const chars = [];
+    for (let i = 1; i <= DEFAULT_CHARS; i++) chars.push({ id: `char-${crypto.randomUUID()}`, name: `캐릭터 ${i}` });
+    return { version: VERSION, chars, custom: [], lists: {}, progress: {}, looks: {} };
+  }
+  // A fresh start is written at once (the characters keep their ids from the first run). A file that cannot be read
+  // (or is from another version) is kept aside as <file>.broken first - never overwritten unseen.
+  function load() {
+    let made = false;
+    try {
+      const raw = JSON.parse(fs.readFileSync(o.file, 'utf8'));
+      if (raw && raw.version === VERSION) d = raw;
+      else { keepAside(); d = fresh(); made = true; }
+    } catch (e) {
+      if (e.code !== 'ENOENT') keepAside();
+      d = fresh();
+      made = true;
+    }
+    d.chars = Array.isArray(d.chars) ? d.chars.filter((c) => c && c.id) : [];
+    d.custom = Array.isArray(d.custom) ? d.custom.filter((t) => t && isCustom(t.id) && TYPES[t.type]) : [];
+    d.lists = d.lists && typeof d.lists === 'object' ? d.lists : {};
+    d.progress = d.progress && typeof d.progress === 'object' ? d.progress : {};
+    d.looks = d.looks && typeof d.looks === 'object' ? d.looks : {};
+    if (!d.chars.length) d.chars = fresh().chars;
+    if (made) { try { save(); } catch { /* not fatal: the next change tries again */ } }
+    return d;
+  }
+  function keepAside() {
+    try { fs.copyFileSync(o.file, `${o.file}.broken`); } catch { /* nothing to keep */ }
+  }
+  function save() {
+    const dir = path.dirname(o.file);
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = `${o.file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(d, null, 1));
+    fs.renameSync(tmp, o.file);
+  }
+  const data = () => d || load();
+  const fail = (why) => ({ ok: false, why });
+  const done = (extra) => { save(); return { ok: true, ...extra }; };
+
+  // ------------------------------------------------------------------ tasks
+  // a task by id: the app's (builtin), the user's, or null (a default one no longer offered, or nothing)
+  function rawTask(id) {
+    if (byPreset.has(id)) return byPreset.get(id);
+    return data().custom.find((t) => t.id === id) || null;
+  }
+  // with its look: the icon and colour the user chose (any task, the app's too - user 2026-11-30: only how it looks),
+  // else the task's own icon (presets.json) and the text colour
+  function task(id) {
+    const t = rawTask(id);
+    if (!t) return null;
+    const l = data().looks[id] || {};
+    return { ...t, builtin: !!t.builtin, icon: 'icon' in l ? l.icon : t.icon || null, color: l.color || null };
+  }
+  function catalog() {
+    return [...presets.items.map((i) => task(i.id)), ...data().custom.map((t) => task(t.id))];
+  }
+  // look = { icon: id | null (none), color: COLORS key | null (the text colour) }; a key left out stays as it is
+  function setLook(id, look) {
+    if (!rawTask(id)) return fail('없는 숙제');
+    const all = data();
+    const l = { ...(all.looks[id] || {}) };
+    if (look && 'icon' in look) l.icon = typeof look.icon === 'string' && ICON_ID.test(look.icon) ? look.icon : null;
+    if (look && 'color' in look) l.color = COLORS.includes(look.color) ? look.color : null;
+    if (!l.color) delete l.color;
+    const own = rawTask(id).icon || null;
+    if ('icon' in l && l.icon === own) delete l.icon;          // back to the task's own: nothing to keep
+    if (Object.keys(l).length) all.looks[id] = l; else delete all.looks[id];
+    return done();
+  }
+  function checkFields(f, base = {}) {
+    const name = clean(f.name != null ? f.name : base.name, NAME_MAX);
+    if (!name) return { why: '이름을 적어 주세요' };
+    const type = f.type != null ? f.type : base.type;
+    if (!TYPES[type]) return { why: '유형이 없습니다' };
+    const kind = (f.kind != null ? f.kind : base.kind) === 'count' ? 'count' : 'check';
+    const goal = kind === 'count' ? Math.max(1, Math.min(GOAL_MAX, Math.round(Number(f.goal != null ? f.goal : base.goal) || 1))) : undefined;
+    let due = f.due !== undefined ? f.due : base.due;
+    due = due && TYPES[type].every === 0 && /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null;   // a due date: event / goal only
+    const memo = clean(f.memo != null ? f.memo : base.memo, MEMO_MAX) || null;
+    return { name, type, kind, goal, due, memo };
+  }
+  function addTask(f) {
+    const c = checkFields(f || {});
+    if (c.why) return fail(c.why);
+    const t = { id: `custom-${crypto.randomUUID()}`, ...c };
+    if (!t.goal) delete t.goal;
+    data().custom.push(t);
+    return done({ id: t.id });
+  }
+  function editTask(id, f) {
+    if (isDefault(id)) return fail('기본 숙제는 고칠 수 없습니다 — 내 숙제로 복제해서 쓰세요');
+    const t = data().custom.find((x) => x.id === id);
+    if (!t) return fail('없는 숙제');
+    const c = checkFields(f || {}, t);
+    if (c.why) return fail(c.why);
+    // 수량형 <-> 수행형 (user 2026-11-30): progress is one integer either way; done stays done, undone stays undone
+    const oldGoal = t.kind === 'count' ? t.goal : 1;
+    const newGoal = c.kind === 'count' ? c.goal : 1;
+    if (oldGoal !== newGoal) {
+      for (const per of Object.values(data().progress)) {
+        const p = per[id];
+        if (!p) continue;
+        const wasDone = (p.n || 0) >= oldGoal;
+        if (c.kind === 'check') p.n = wasDone ? 1 : 0;          // 수량형 -> 수행형: 완료 여부 그대로
+        else if (wasDone && t.kind === 'check') p.n = newGoal;   // 수행형 체크 -> 수량형: 다 한 것으로
+        else p.n = Math.min(p.n || 0, newGoal);                  // 목표가 줄면 목표까지
+      }
+    }
+    Object.assign(t, c);
+    if (t.kind !== 'count') delete t.goal;
+    return done({ id });
+  }
+  function removeTask(id) {
+    if (isDefault(id)) return fail('기본 숙제는 지울 수 없습니다');
+    const all = data();
+    const i = all.custom.findIndex((x) => x.id === id);
+    if (i < 0) return fail('없는 숙제');
+    all.custom.splice(i, 1);
+    for (const k of Object.keys(all.lists)) all.lists[k] = all.lists[k].filter((e) => e.id !== id);
+    for (const k of Object.keys(all.progress)) delete all.progress[k][id];
+    delete all.looks[id];
+    return done();
+  }
+  // a copy the user may change: a new custom id, `from` = where it came from (the places and progress stay with the original)
+  function cloneTask(id) {
+    const t = task(id);
+    if (!t) return fail('없는 숙제');
+    const c = { id: `custom-${crypto.randomUUID()}`, name: clean(`${t.name}`, NAME_MAX), type: t.type, kind: t.kind,
+      ...(t.kind === 'count' ? { goal: t.goal } : {}), due: t.due || null, memo: t.memo || null, ...(t.icon ? { icon: t.icon } : {}), from: id };
+    data().custom.push(c);
+    if (t.color) data().looks[c.id] = { color: t.color };
+    return done({ id: c.id });
+  }
+
+  // ------------------------------------------------------------- characters
+  function char(id) { return data().chars.find((c) => c.id === id) || null; }
+  function addChar(name) {
+    const all = data();
+    if (all.chars.length >= CHAR_MAX) return fail(`캐릭터는 ${CHAR_MAX}개까지`);
+    const c = { id: `char-${crypto.randomUUID()}`, name: clean(name, NAME_MAX) || `캐릭터 ${all.chars.length + 1}` };
+    all.chars.push(c);
+    return done({ id: c.id });
+  }
+  function renameChar(id, name) {
+    const c = char(id);
+    if (!c) return fail('없는 캐릭터');
+    const n = clean(name, NAME_MAX);
+    if (!n) return fail('이름을 적어 주세요');
+    c.name = n;
+    return done();
+  }
+  function removeChar(id) {
+    const all = data();
+    if (all.chars.length <= 1) return fail('캐릭터가 하나는 있어야 합니다');
+    const i = all.chars.findIndex((c) => c.id === id);
+    if (i < 0) return fail('없는 캐릭터');
+    all.chars.splice(i, 1);
+    delete all.lists[id];
+    delete all.progress[id];
+    return done();
+  }
+  function moveChar(id, to) {
+    const all = data();
+    const i = all.chars.findIndex((c) => c.id === id);
+    if (i < 0) return fail('없는 캐릭터');
+    const [c] = all.chars.splice(i, 1);
+    all.chars.splice(Math.max(0, Math.min(all.chars.length, Math.round(Number(to) || 0))), 0, c);
+    return done();
+  }
+
+  // ------------------------------------------------------------------ lists
+  const listOf = (cid) => (data().lists[cid] = data().lists[cid] || []);
+  // a task into a character's list at `at` (or moved there when it is in already); level kept, else 필수
+  function place(cid, id, at) {
+    if (!char(cid)) return fail('없는 캐릭터');
+    if (!task(id)) return fail('없는 숙제');
+    const l = listOf(cid);
+    const i = l.findIndex((e) => e.id === id);
+    const e = i >= 0 ? l.splice(i, 1)[0] : { id, level: 'must' };
+    const pos = at == null ? l.length : Math.max(0, Math.min(l.length, Math.round(Number(at) || 0)));
+    l.splice(pos, 0, e);
+    return done();
+  }
+  function unplace(cid, id) {
+    const l = listOf(cid);
+    const i = l.findIndex((e) => e.id === id);
+    if (i < 0) return fail('목록에 없음');
+    l.splice(i, 1);
+    if (data().progress[cid]) delete data().progress[cid][id];
+    return done();
+  }
+  // several at once (편집 모드, user 2026-11-30)
+  function unplaceMany(cid, ids) {
+    const set = new Set(ids || []);
+    const l = listOf(cid);
+    const before = l.length;
+    data().lists[cid] = l.filter((e) => !set.has(e.id));
+    if (data().progress[cid]) for (const id of set) delete data().progress[cid][id];
+    return done({ removed: before - data().lists[cid].length });
+  }
+  // the selected ones (in their list order) moved together to `at` (an index in the list without them)
+  function moveMany(cid, ids, at) {
+    const set = new Set(ids || []);
+    const l = listOf(cid);
+    const moving = l.filter((e) => set.has(e.id));
+    const rest = l.filter((e) => !set.has(e.id));
+    const pos = Math.max(0, Math.min(rest.length, Math.round(Number(at) || 0)));
+    rest.splice(pos, 0, ...moving);
+    data().lists[cid] = rest;
+    return done();
+  }
+  // copied entries [{id, level}] to a character's list end, in their order; ones it has already are left as they are
+  // (skipped); no progress comes along
+  function paste(cid, entries) {
+    if (!char(cid)) return fail('없는 캐릭터');
+    const l = listOf(cid);
+    const have = new Set(l.map((e) => e.id));
+    let added = 0;
+    let skipped = 0;
+    for (const e of entries || []) {
+      if (!e || (!task(e.id) && !isDefault(e.id))) continue;      // a deleted custom one: gone
+      if (have.has(e.id)) { skipped += 1; continue; }
+      l.push({ id: e.id, level: LEVELS.includes(e.level) ? e.level : 'must' });
+      have.add(e.id);
+      added += 1;
+    }
+    return done({ added, skipped });
+  }
+  function setLevelMany(cid, ids, level) {
+    if (!LEVELS.includes(level)) return fail('없는 표시');
+    const set = new Set(ids || []);
+    for (const e of listOf(cid)) if (set.has(e.id)) e.level = level;
+    return done();
+  }
+  // the whole data for 내보내기, and 가져오기 (replaces it; the shape checked by load's rules)
+  function exportData() { return { app: 'homework-helper', ...JSON.parse(JSON.stringify(data())) }; }
+  function importData(raw) {
+    if (!raw || raw.app !== 'homework-helper' || raw.version !== VERSION || !Array.isArray(raw.chars) || !raw.chars.length) return fail('숙제도우미 내보내기 파일이 아닙니다');
+    const keep = d;
+    try {
+      const { app: _a, ...rest } = raw;
+      fs.writeFileSync(`${o.file}.import.tmp`, JSON.stringify(rest));
+      fs.renameSync(`${o.file}.import.tmp`, o.file);
+      load();
+      return done({ chars: d.chars.length });
+    } catch (e) {
+      d = keep;
+      return fail(String(e.message || e));
+    }
+  }
+  function setLevel(cid, id, level) {
+    if (!LEVELS.includes(level)) return fail('없는 표시');
+    const e = listOf(cid).find((x) => x.id === id);
+    if (!e) return fail('목록에 없음');
+    e.level = level;
+    return done();
+  }
+
+  // --------------------------------------------------------------- progress
+  // what was done in the current period (0 once a reset passed since it was kept)
+  function count(cid, id) {
+    const t = task(id);
+    const p = ((data().progress[cid] || {})[id]) || null;
+    if (!t || !p) return 0;
+    const s = periodStart(t.type, now());
+    return s != null && p.at !== s ? 0 : p.n || 0;
+  }
+  function setCount(cid, id, n) {
+    const t = task(id);
+    if (!t) return fail('더 이상 제공하지 않는 숙제');
+    if (!listOf(cid).some((e) => e.id === id)) return fail('목록에 없음');
+    const max = t.kind === 'count' ? t.goal : 1;
+    const v = Math.max(0, Math.min(max, Math.round(Number(n) || 0)));
+    const all = data();
+    all.progress[cid] = all.progress[cid] || {};
+    all.progress[cid][id] = { n: v, at: periodStart(t.type, now()) };
+    return done({ n: v });
+  }
+  const toggle = (cid, id) => setCount(cid, id, count(cid, id) ? 0 : 1);
+  const bump = (cid, id, by) => setCount(cid, id, count(cid, id) + (Number(by) || 0));
+
+  // ------------------------------------------------------------------ views
+  // A character's list as shown: in its order, each with its task (null: a default one no longer offered), its level,
+  // its count / goal, done, its due (D-n) and whether that is past; and the next reset of each type.
+  function rows(cid) {
+    const t0 = now();
+    return listOf(cid).map((e) => {
+      const t = task(e.id);
+      const goal = t ? (t.kind === 'count' ? t.goal : 1) : 1;
+      const n = t ? Math.min(goal, count(cid, e.id)) : 0;
+      const left = t && t.due ? daysLeft(t.due, t0) : null;
+      return { id: e.id, level: e.level, gone: !t, name: t ? t.name : '더 이상 제공 안 함', type: t ? t.type : null, kind: t ? t.kind : 'check',
+        goal, n, done: !!t && n >= goal, memo: t ? t.memo || null : null, due: t ? t.due || null : null, left, past: left != null && left < 0, builtin: !!(t && t.builtin),
+        icon: t ? t.icon : null, color: t ? t.color : null, pct: t ? Math.min(1, n / goal) : 0 };
+    });
+  }
+  function view() {
+    const t0 = now();
+    const all = data();
+    return {
+      chars: all.chars.map((c) => { const r = rows(c.id); return { ...c, rows: r, prog: Object.fromEntries(GROUPS.map((g) => [g, progress(r, g)])) }; }),
+      catalog: catalog(),
+      resets: Object.fromEntries(TYPE_ORDER.map((k) => [k, nextReset(k, t0)])),
+      types: Object.fromEntries(TYPE_ORDER.map((k) => [k, TYPES[k].label])),
+      kinds: KINDS,
+      edition: presets.edition,
+      now: t0,
+    };
+  }
+
+  return { load, save, data, view, rows, task, catalog, addTask, editTask, removeTask, cloneTask, setLook,
+    addChar, renameChar, removeChar, moveChar, place, unplace, unplaceMany, moveMany, paste, setLevel, setLevelMany, exportData, importData, count, setCount, toggle, bump };
+}
+
+module.exports = { create, loadPresets, progress, inGroup, GROUPS, periodStart, nextReset, daysLeft, isDefault, isCustom, TYPES, TYPE_ORDER, KINDS, LEVELS, COLORS, NAME_MAX, MEMO_MAX, CHAR_MAX };

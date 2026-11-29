@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>숙제도우미</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="shared/lock.css">
+</head>
+<body class="expanded">
+<div id="area"></div>
+<div id="root">
+  <div class="head">
+    <div id="tabs" class="tabs"></div>
+    <span id="modepill" class="pill">창 모드</span>
+    <span id="edit" class="pill edit hit" title="편집 모드 — 숙제 넣기·빼기·순서, 여러 줄 선택·복사·붙여넣기">✎</span>
+    <span id="menu" class="pill grip hit" title="메뉴">☰</span>
+  </div>
+  <div id="updpill" class="updpill hit" hidden></div>
+  <div class="panel" id="panel">
+    <div id="groups" class="groups">
+      <span class="gbtn hit tipm" data-g="all">모두</span>
+      <span class="gbtn hit tipm" data-g="weekly">주간</span>
+      <span class="gbtn hit tipm" data-g="daily">일일</span>
+    </div>
+    <div id="editbar" class="editbar">
+      <span id="selc" class="selc num"></span>
+      <button id="b-all" title="전체 선택 (Ctrl+A)">전체</button>
+      <button id="b-copy" title="복사 (Ctrl+C) — 숙제와 필수·관심·안 함, 순서">복사</button>
+      <button id="b-paste" title="붙여넣기 (Ctrl+V) — 목록 끝에, 이미 있는 숙제는 건너뜀">붙여넣기</button>
+      <button id="b-del" title="목록에서 빼기 (Delete)">빼기</button>
+      <button id="b-done" class="done" title="편집 끝 (Esc)">완료</button>
+    </div>
+    <div id="scroll" class="list">
+      <div id="list"></div>
+      <div id="catalog" class="catalog">
+        <div class="chead"><span>숙제 보관함</span><button id="b-new" title="내 숙제 만들기">+ 새 숙제</button></div>
+        <div id="form" class="form" hidden></div>
+        <div id="cats"></div>
+      </div>
+    </div>
+    <div id="foot" class="foot num"></div>
+  </div>
+  <div id="sizer" title="끌기: 최대 높이 · 두 번 클릭: 제한 없음"><i class="grab hit"></i></div>
+  <div id="wsizer" class="tipm"><i class="grab hit"></i></div>
+  <div id="wsizer2" class="tipm"><i class="grab hit"></i></div>
+  <div id="wlabel" hidden></div>
+</div>
+<div id="ghost" class="ghost" hidden></div>
+<script src="shared/hitrects.js"></script>
+<script src="renderer.js"></script>
+<script src="shared/lock-ui.js" data-bound=".head, #updpill, #panel" data-small="#menu" data-button=".head"></script>
+</body>
+</html>

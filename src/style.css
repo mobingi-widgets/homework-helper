@@ -1,0 +1,311 @@
+/* 숙제도우미 overlay - the shared overlay look (from 망호 스캐너: pills, the panel, the size bars, the area,
+   the plain-window mode), then this app's own part at the end. Sizes are for a 680-DIP-tall game window. */
+:root {
+  --text: 1;                 /* 글자 % (main.js), the reading text only */
+  --white: #ffffff;
+  --soft: #e7e3da;
+  --dim: #7d7973;            /* done, past, greyed */
+  --yellow: #ffd34a;
+  --orange: #ff9a3c;
+  --green: #4fd68f;
+  --red: #ff6b5e;
+  --teal: #17a88a;
+  --panel: rgba(16, 19, 25, 0.80);
+  --line: rgba(255, 255, 255, 0.12);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; overflow: hidden; }
+body {
+  color: var(--white);
+  font: 700 calc(var(--text) * 12px)/1.4 "Malgun Gothic", "Segoe UI", system-ui, sans-serif;   /* text without a size of its own: 글자 % too */
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+#root { position: relative; padding: 2px 0 4px; display: flex; flex-direction: column; align-items: flex-end; }
+.pill, .panel {
+  text-shadow: -1px -1px 0 rgba(0,0,0,.75), 1px -1px 0 rgba(0,0,0,.75), -1px 1px 0 rgba(0,0,0,.75),
+               1px 1px 0 rgba(0,0,0,.75), 0 0 4px rgba(0,0,0,.6);
+}
+.num { font-variant-numeric: tabular-nums; }
+
+/* pill tabs like the game's 추천 / 퀘스트 + */
+.head { display: flex; gap: 3px; justify-content: flex-end; max-width: 100%; }
+.pill {
+  padding: 0 9px; border-radius: 8px 8px 0 0; font-size: calc(var(--text) * 11px); line-height: calc(var(--text) * 17px); color: var(--white);
+  background: rgba(30, 34, 40, .75);
+}
+/* ☰: click = menu, drag = move (dock.js), so it shows the grab hand */
+.pill.grip { cursor: grab; padding: 0 6px; color: var(--soft); touch-action: none; }
+.pill.grip:active, body.moving .pill.grip { cursor: grabbing; }
+#menu.warn { background: #d8493d; color: #fff; animation: pulse 1.6s ease-in-out infinite; }
+/* a newer release is out: a green dot on the ☰ (installing is in its menu) */
+#menu { position: relative; font-size: 11px; }     /* the ☰ is a picture: 배율 only, not 글자 */
+#menu.upd::after {
+  content: ''; position: absolute; top: 1px; right: 1px; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 0 1px rgba(0,0,0,.6);
+}
+/* "새로운 업데이트가 있습니다!" - a bubble hanging under the ☰ like Scouter Lite's (user 2026-11-27):
+   it takes no room (the list does not move); hidden while the menu is open or an update is being
+   installed. renderer.js placeBubble() puts it there. Short messages (toasts off) use it too. */
+.updpill {
+  position: absolute; z-index: 6; padding: 3px 8px; border-radius: 6px; font-size: 10px; line-height: 13px;
+  white-space: nowrap; cursor: pointer; color: #fff; background: #10b981; text-shadow: none;
+  box-shadow: 0 4px 10px rgba(5, 150, 105, .25), 0 1px 3px rgba(0, 0, 0, .35);
+}
+.updpill:hover { background: #34d399; }
+.updpill::before {                       /* the caret pointing at the ☰ */
+  content: ''; position: absolute; top: -4px; right: var(--caret, 6px);
+  border: 4px solid transparent; border-top: 0; border-bottom-color: #10b981;
+}
+.updpill:hover::before { border-bottom-color: #34d399; }
+.updpill[hidden] { display: none; }
+.updpill.toast { background: rgba(30, 34, 40, .95); border: 1px solid var(--line); }
+/* a message may have two lines (a line break in it - autostart.js FAIL) and never runs past the window */
+.updpill.toast { white-space: pre-line; max-width: calc(100vw - 16px); }
+.updpill.toast::before { border-bottom-color: rgba(30, 34, 40, .95); }
+.updpill.toast.warn { border-color: var(--red); color: #ffd0cb; }
+@keyframes pulse { 50% { filter: brightness(1.35); } }
+
+/* the list - same family as the game's chat box (dark, rounded, translucent) */
+.panel {
+  display: none; width: 100%; padding: 3px 4px; border-top: 2px solid var(--accent);
+  background: var(--panel); border-radius: 0 0 10px 10px; border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+body.expanded .panel { display: block; }
+.list { overflow-y: auto; max-height: 360px; }
+.list::-webkit-scrollbar { width: 10px; }
+.list::-webkit-scrollbar-track { background: rgba(255,255,255,.05); border-radius: 5px; }
+.list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.32); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+.list::-webkit-scrollbar-thumb:hover { background-color: rgba(255,255,255,.5); }
+/* The two size bars (user 2026-11-27) are a pair: a faint 3px line in its own strip outside the
+   content (8px beside it, 9px under it), 3px off it, yellow while hovered or dragged. Only the line and a little around it
+   (.grab) takes the mouse; the rest of the strip lets clicks through to the game (1.5.1: the width
+   bar lay on the panel's edge, and both took clicks along their whole length). */
+/* shown only while the pointer is near (body.bars from main.js, user 2026-11-27) or during a drag;
+   hidden = no mouse either (the strips must not take clicks unseen) */
+.grab { position: absolute; pointer-events: none; touch-action: none; opacity: 0; transition: opacity .15s; }
+body.bars .grab, body.sizing #sizer .grab, body.wsizing #wsizer .grab { pointer-events: auto; opacity: 1; }
+.grab::after { content: ''; position: absolute; border-radius: 2px; background: rgba(255,255,255,.22); box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.grab:hover::after, body.sizing #sizer .grab::after, body.wsizing #wsizer .grab::after { background: var(--yellow); }
+/* the width bar: a strip on the edge away from the anchored side, beside the list (not the tabs) */
+body.wbar-left #root { padding-left: 8px; }        /* main.js WIDTH_STRIP */
+body.wbar-right #root { padding-right: 8px; }
+#wsizer { display: none; position: absolute; top: 21px; bottom: 13px; width: 8px; pointer-events: none; z-index: 3; }
+body.expanded #wsizer { display: block; }
+body.wbar-left #wsizer { left: 0; }
+body.wbar-right #wsizer { right: 0; }
+body.wbar-left #wsizer .grab::after { left: 2px; }
+#wsizer .grab { left: 0; top: 50%; width: 8px; height: min(76px, 100%); transform: translateY(-50%); cursor: ew-resize; }
+#wsizer .grab::after { left: 3px; top: 50%; width: 3px; height: min(44px, calc(100% - 8px)); transform: translateY(-50%); }
+#wlabel { position: absolute; top: 24px; z-index: 4; padding: 1px 6px; border-radius: 4px; background: rgba(0,0,0,.82); color: #fff; font-size: 10.5px; white-space: nowrap; pointer-events: none; }
+body.wbar-left #wlabel { left: 14px; }
+body.wbar-right #wlabel { right: 14px; }
+/* the height line under the open list: drag = the overlay's height limit (user 2026-11-27);
+   the pair's look is with the width bar (.grab) */
+#sizer { display: none; position: relative; width: 100%; height: 9px; pointer-events: none; }
+body.expanded #sizer { display: block; }
+#sizer .grab { left: 50%; top: 0; width: 76px; height: 9px; margin-left: -38px; cursor: ns-resize; }
+#sizer .grab::after { left: 16px; top: 3px; width: 44px; height: 3px; }
+body.sizing, body.sizing * { cursor: ns-resize !important; }
+
+body.moving #root { outline: 2px dashed var(--yellow); outline-offset: -2px; cursor: grabbing; }
+body.moving.blocked #root { outline-color: var(--red); }
+
+/* The area (user 2026-11-27; main.js room.area): over the game the window is the area the user
+   set. The content sticks to its top - or its bottom (body.up: the tabs at the bottom, the list
+   above) - and the size bars sit on its free edges. A faint frame shows it while the pointer is
+   near (it stays while the pointer is in the area), yellow while it is moved. */
+#area {
+  display: none; position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s;
+  border: 1px dashed rgba(255,255,255,.32); border-radius: 6px;
+}
+body.area #area { display: block; }
+body.area.bars #area, body.area.moving #area { opacity: 1; }
+body.area.moving #area { border: 2px dashed var(--yellow); }
+body.area.moving.blocked #area { border-color: var(--red); }
+body.area.moving #root { outline: none; }
+body.area #sizer { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; }
+body.area #wsizer { display: block; position: fixed; top: 0; bottom: 0; }
+/* the second width bar, on the anchored side (user 2026-11-27): over the game while that edge is not
+   on the game window's edge (body.wboth, main.js). It lies over the content's edge - 76px at the
+   area's middle - and like the other bar takes the mouse only while shown. */
+#wsizer2 { display: none; position: fixed; top: 0; bottom: 0; width: 8px; pointer-events: none; z-index: 3; }
+body.area.wboth #wsizer2 { display: block; }
+body.wbar-left #wsizer2 { right: 0; }
+body.wbar-right #wsizer2 { left: 0; }
+#wsizer2 .grab { left: 0; top: 50%; width: 8px; height: min(76px, 100%); transform: translateY(-50%); cursor: ew-resize; }
+#wsizer2 .grab::after { left: 1px; top: 50%; width: 3px; height: min(44px, calc(100% - 8px)); transform: translateY(-50%); }
+body.wbar-left #wsizer2 .grab::after { left: 4px; }
+body.wsizing2 #wsizer2 .grab { pointer-events: auto; opacity: 1; }
+body.wsizing2 #wsizer2 .grab::after { background: var(--yellow); }
+body.up #root { flex-direction: column-reverse; }
+body.area.up #root { position: fixed; left: 0; right: 0; bottom: 0; padding: 4px 0 2px; }
+body.area.up.wbar-left #root { padding-left: 8px; }
+body.area.up.wbar-right #root { padding-right: 8px; }
+body.area.up #sizer { top: 0; bottom: auto; }
+body.up #sizer .grab::after { top: auto; bottom: 3px; }
+body.up .pill { border-radius: 0 0 8px 8px; }
+body.up .panel { border-top: 1px solid var(--line); border-bottom: 2px solid var(--accent); border-radius: 10px 10px 0 0; }
+body.up .updpill::before { top: auto; bottom: -4px; border-bottom: 0; border-top: 4px solid #10b981; }
+body.up .updpill:hover::before { border-top-color: #34d399; }
+body.up .updpill.toast::before { border-top-color: rgba(30, 34, 40, .95); }
+
+/* left-hugging layout */
+body.left #root { align-items: flex-start; }
+body.left .head { justify-content: flex-start; }
+body.left .head .grip { order: 9; }
+
+/* window-app mode: no game window, so an ordinary opaque window dragged by its top row */
+#modepill { display: none; background: rgba(255,255,255,.12); color: var(--dim); }
+body.app #modepill { display: inline-block; }
+body.app #root { background: rgba(18, 21, 27, .97); border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 4px 6px 6px; }
+body.app .head { -webkit-app-region: drag; width: 100%; }
+body.app .head .hit { -webkit-app-region: no-drag; }
+body.app.wbar-right #root { padding-right: 8px; }        /* the width bar's strip inside the box */
+body.app #wsizer { top: 23px; bottom: 15px; }
+
+/* ================================================================ 숙제도우미's own
+   Character tabs, rows (수행형 = a box, 수량형 = − n/N), the reset line, and 편집 모드: the selection bar, the
+   숙제 보관함 (catalog) and its form. Done = dimmed (not a colour); 관심 = softer; the user's colour only on the
+   row's icon and name while it is not done. */
+:root { --accent: #2f78c4; --sel: rgba(95, 180, 255, .22); --selline: rgba(95, 180, 255, .75); }
+.tabs { display: flex; gap: 3px; min-width: 0; flex: 0 1 auto; overflow: hidden; justify-content: flex-end; }
+body.left .tabs { justify-content: flex-start; }
+.ctab { cursor: pointer; color: var(--soft); padding: 0 7px; flex: 0 1 auto; min-width: 26px; max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctab .nm { }
+.ctab .cnt { margin-left: 3px; opacity: .85; }
+.ctab .cnt.zero { opacity: .5; }
+.ctab.on { background: var(--accent); color: var(--white); flex-shrink: 0; }
+.ctab.add { min-width: 0; padding: 0 6px; color: var(--soft); flex-shrink: 0; }
+.ctab input { width: 76px; font: inherit; color: #fff; background: rgba(0,0,0,.45); border: 1px solid var(--yellow); border-radius: 3px; padding: 0 3px; outline: none; }
+.pill.edit { padding: 0 6px; cursor: pointer; color: var(--soft); flex-shrink: 0; }
+body.editing .pill.edit { background: var(--yellow); color: #1b1d22; text-shadow: none; }
+.panel { border-top-color: var(--accent); }
+body.up .panel { border-bottom-color: var(--accent); }
+
+/* rows */
+#list { display: flex; flex-direction: column; }
+.row { display: flex; align-items: center; gap: 5px; padding: 1px 4px; border-radius: 5px; cursor: pointer;
+  font-size: calc(var(--text) * 11.5px); line-height: calc(var(--text) * 18px); position: relative; }
+.row + .row { border-top: 1px solid rgba(255,255,255,.05); }
+.row:hover { background: rgba(255,255,255,.10); }
+.row .ty { flex: none; font-size: calc(var(--text) * 8.5px); line-height: calc(var(--text) * 12px); padding: 0 3px; border-radius: 3px;
+  background: rgba(255,255,255,.10); color: var(--soft); font-weight: 600; min-width: calc(var(--text) * 14px); text-align: center; }
+.gi { flex: none; width: calc(var(--text) * 14px); height: calc(var(--text) * 14px); background: var(--ic, currentColor);
+  -webkit-mask: var(--icon) center / contain no-repeat; filter: drop-shadow(0 0 1px rgba(0,0,0,.9)); }
+.row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c, inherit); }
+.row .cnt { flex: none; font-size: calc(var(--text) * 10.5px); }
+.row .due { flex: none; font-size: calc(var(--text) * 9.5px); opacity: .8; }
+.row .box { flex: none; width: calc(var(--text) * 13px); height: calc(var(--text) * 13px); border: 1.5px solid var(--soft); border-radius: 3px;
+  display: flex; align-items: center; justify-content: center; font-size: calc(var(--text) * 10px); line-height: 1; }
+.row.done .box::after { content: '✓'; }
+.row .minus { flex: none; width: calc(var(--text) * 15px); height: calc(var(--text) * 15px); border-radius: 3px; display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,.10); font-size: calc(var(--text) * 11px); line-height: 1; }
+.row .minus:hover { background: rgba(255,255,255,.25); }
+.row .minus.off { visibility: hidden; }
+.row .gi { --ic: var(--c, currentColor); }
+.row.done > :not(.fill) { opacity: .6; }
+.row.done .gi, .row.done .nm { --c: inherit; --ic: currentColor; }
+.row.want:not(.done) { opacity: .75; }
+.row.skip { opacity: .35; }
+.row.gone .nm { font-style: italic; opacity: .7; }
+.row.past { opacity: .45; }
+.row .lvl { flex: none; font-size: calc(var(--text) * 8.5px); opacity: .8; }
+.empty { color: var(--dim); padding: 8px 2px; text-align: center; font-size: calc(var(--text) * 11px); }
+.foot { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; padding: 2px 4px 0; font-size: calc(var(--text) * 9.5px); color: var(--dim);
+  border-top: 1px solid var(--line); margin-top: 2px; }
+.foot:empty { display: none; }
+
+/* 편집 모드: the bar, selection, the drop line, the catalog */
+.editbar { display: none; align-items: center; gap: 3px; padding: 2px 2px 3px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+body.editing .editbar { display: flex; }
+.editbar .selc { flex: 1; min-width: 0; font-size: calc(var(--text) * 10px); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button { font: inherit; font-size: calc(var(--text) * 10px); line-height: calc(var(--text) * 15px); color: var(--white); background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.14); border-radius: 4px; padding: 0 5px; cursor: pointer; text-shadow: none; }
+button:hover:not(:disabled) { background: rgba(255,255,255,.24); }
+button:disabled { opacity: .4; cursor: default; }
+button.done { background: var(--yellow); color: #1b1d22; border-color: transparent; }
+body.editing .row { cursor: default; }
+.row.sel { background: var(--sel); box-shadow: inset 2px 0 0 var(--selline); }
+.row.sel:hover { background: rgba(95, 180, 255, .30); }
+.row.drop-before::before, .row.drop-after::after, #list.drop-end::after {
+  content: ''; position: absolute; left: 2px; right: 2px; height: 2px; background: var(--yellow); border-radius: 1px; pointer-events: none; }
+.row.drop-before::before { top: -1px; }
+.row.drop-after::after { bottom: -1px; }
+#list { position: relative; }
+#list.drop-end::after { position: relative; display: block; }
+.catalog { display: none; margin-top: 4px; border-top: 2px solid rgba(255,255,255,.18); padding-top: 3px; }
+body.editing .catalog { display: block; }
+body.editing .foot { display: none; }
+.chead { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 2px; font-size: calc(var(--text) * 10.5px); color: var(--soft); }
+.cgroup { font-size: calc(var(--text) * 9px); color: var(--dim); padding: 3px 3px 1px; }
+.citem { display: flex; align-items: center; gap: 5px; padding: 0 4px; border-radius: 4px; cursor: grab;
+  font-size: calc(var(--text) * 11px); line-height: calc(var(--text) * 17px); }
+.citem:hover { background: rgba(255,255,255,.10); }
+.citem .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c, inherit); }
+.citem .gi { --ic: var(--c, currentColor); }
+.citem .goal { flex: none; font-size: calc(var(--text) * 9.5px); opacity: .7; }
+.citem.placed { opacity: .45; }
+.citem .mine { flex: none; font-size: calc(var(--text) * 8.5px); opacity: .6; }
+.ghost { position: fixed; z-index: 20; pointer-events: none; padding: 1px 6px; border-radius: 4px; background: rgba(20, 24, 30, .92);
+  border: 1px solid var(--yellow); font-size: calc(var(--text) * 10.5px); white-space: nowrap; }
+.ghost[hidden] { display: none; }
+body.dragging, body.dragging * { cursor: grabbing !important; }
+
+/* the form (a new task / a change / an app task's look) */
+.form { margin: 2px 0 4px; padding: 4px; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: rgba(255,255,255,.05);
+  display: flex; flex-direction: column; gap: 3px; font-size: calc(var(--text) * 10px); }
+.form[hidden] { display: none; }
+.form .fr { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.form .fl { flex: none; width: calc(var(--text) * 30px); color: var(--soft); }
+.form input[type=text], .form input[type=number], .form input[type=date], .form select {
+  font: inherit; color: #fff; background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.2); border-radius: 3px; padding: 0 3px;
+  line-height: calc(var(--text) * 16px); min-width: 0; color-scheme: dark; }
+.form input[type=text] { flex: 1; }
+.form input[type=number] { width: calc(var(--text) * 46px); }
+.form input:disabled, .form select:disabled { opacity: .5; }
+.form .seg { display: inline-flex; }
+.form .seg button { border-radius: 0; }
+.form .seg button:first-child { border-radius: 4px 0 0 4px; }
+.form .seg button:last-child { border-radius: 0 4px 4px 0; }
+.form .seg button.on { background: var(--accent); }
+.form .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--text) * 20px), 1fr)); gap: 2px; max-height: calc(var(--text) * 92px); overflow-y: auto; }
+.form .icons span { height: calc(var(--text) * 20px); border-radius: 3px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.form .icons span:hover { background: rgba(255,255,255,.15); }
+.form .icons span.on { background: var(--sel); box-shadow: inset 0 0 0 1px var(--selline); }
+.form .icons span.none { font-size: calc(var(--text) * 9px); color: var(--soft); }
+.form .icons .gi { width: calc(var(--text) * 15px); height: calc(var(--text) * 15px); --ic: var(--c, currentColor); }
+.form .colors { display: flex; gap: 3px; flex-wrap: wrap; }
+.form .colors span { width: calc(var(--text) * 15px); height: calc(var(--text) * 15px); border-radius: 50%; cursor: pointer; background: var(--c);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+.form .colors span.base { background: transparent; border: 1.5px solid var(--soft); }
+.form .colors span.on { box-shadow: 0 0 0 2px var(--white); }
+.form .why { color: var(--red); min-height: 0; }
+.form .btns { display: flex; justify-content: flex-end; gap: 3px; }
+.form .lockd { color: var(--dim); }
+input { user-select: text; }
+
+/* 모아보기 (모두 / 주간 / 일일) and the progress fill (user 2026-11-30): a row's background fills from the left as far as
+   it is done, a group button and a character tab by the mean of their 필수 rows. Light enough to read over; the row's
+   own colour when it has one; a little stronger at 100 %. No numbers on them - the tooltips say "필수 5개 중 3개 완료". */
+:root { --fill: #5fb4ff; }
+.groups { display: flex; gap: 3px; padding: 1px 0 3px; }
+.gbtn { flex: 1; text-align: center; cursor: pointer; border-radius: 4px; padding: 0 4px; font-size: calc(var(--text) * 10.5px); line-height: calc(var(--text) * 17px);
+  color: var(--soft); border: 1px solid rgba(255,255,255,.14);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--fill) 26%, transparent) calc(var(--p, 0) * 100%), rgba(255,255,255,.04) 0); }
+.gbtn.full { background: color-mix(in srgb, var(--fill) 42%, transparent); }
+.gbtn.on { color: var(--white); border-color: var(--fill); box-shadow: inset 0 0 0 1px var(--fill); }
+.gbtn:hover { border-color: rgba(255,255,255,.4); }
+.ctab { background-image: linear-gradient(90deg, color-mix(in srgb, var(--fill) 38%, transparent) calc(var(--p, 0) * 100%), transparent 0); }
+.ctab.on { background-image: linear-gradient(90deg, rgba(255,255,255,.28) calc(var(--p, 0) * 100%), transparent 0); }
+.ctab.full:not(.on) { background-image: none; background-color: color-mix(in srgb, var(--fill) 50%, rgba(30, 34, 40, .75)); }
+.ctab.full.on { background-image: none; background-color: color-mix(in srgb, var(--accent) 70%, #fff); }
+.row { isolation: isolate; }
+.row .fill { position: absolute; left: 0; top: 0; bottom: 0; z-index: -1; border-radius: 5px; width: calc(var(--p, 0) * 100%);
+  background: color-mix(in srgb, var(--c, var(--fill)) 24%, transparent); }
+.row.done .fill { background: color-mix(in srgb, var(--c, var(--fill)) 40%, transparent); }
+/* (after the pictures, 11-30) the tabs give way by clipping, not "…" - more of each name stays; the icon grid takes the row */
+.ctab { padding: 0 5px; text-overflow: clip; }
+.ctab.on { text-overflow: ellipsis; }
+.form .icons { flex: 1; min-width: 0; }
