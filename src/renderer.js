@@ -19,7 +19,7 @@ let short = false;
 const GROUP_NAME = { all: '모두', weekly: '주간', daily: '일일' };
 const inGroup = (type, g) => g === 'all' || (g === 'daily' ? type === 'daily' : type === 'weekly' || type === 'event-weekly');
 const progText = (p) => (!p || !p.total ? '필수 숙제 없음' : `필수 ${p.total}개 중 ${p.done}개 완료`);
-const TY = { daily: '일', weekly: '주', 'event-weekly': '이벤', event: '이벤', goal: '목표' };
+const TY = { daily: '일', weekly: '주', 'event-weekly': '주벤', event: '이벤', goal: '목표' };
 const LEVEL = { must: '필수', want: '관심', skip: '안 함' };
 // the palette (store.js COLORS) - soft enough to read on the dark panel
 const COLORS = { gold: '#ffd34a', orange: '#ff9a3c', red: '#ff7b6e', pink: '#ff8fc8', violet: '#b79cff', blue: '#6cb8ff', teal: '#4fd6c0', green: '#7ddc7a' };

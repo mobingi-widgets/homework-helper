@@ -49,6 +49,14 @@ t.check('notice: its <style> under the CSP hash', notice.includes(`'sha256-${has
 t.check('notice: says no external connection, where it saves, how to delete, the icons are fan work',
   /외부 연결/.test(notice) && /homework\.json/.test(notice) && /삭제/.test(notice) && /팬 창작/.test(notice));
 
+// ---------------------------------------------------------------- window titles: this app's name (11-30: the tooltip
+// window still said 망호 스캐너 툴팁 - tip.html came over from the scanner)
+const titles = fs.readdirSync(SRC).filter((f) => f.endsWith('.html')).map((f) => [f, (/<title>([^<]*)<\/title>/.exec(fs.readFileSync(path.join(SRC, f), 'utf8')) || [])[1] || '']);
+const foreign = titles.filter(([, x]) => /망호|스캐너|납품|mangho|widget/i.test(x));
+t.check('every page title of this app (none of the other overlays\' names)', foreign.length === 0, JSON.stringify(foreign));
+const mainSrc = fs.readFileSync(path.join(SRC, 'main.js'), 'utf8');
+t.check('main.js window titles: this app\'s NAME', !/title: '[^']*(망호|스캐너)/.test(mainSrc));
+
 // ---------------------------------------------------------------- scripts
 for (const f of ['gamewin.ps1']) {
   const b = fs.readFileSync(path.join(SRC, f));
