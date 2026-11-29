@@ -167,6 +167,9 @@ function create(o) {
   function backupOld(from) {
     const to = `${o.file}.v${from}.bak`;
     try { fs.copyFileSync(o.file, to); } catch { return null; }
+    // (a copy keeps the original's time: stamped with the moment of the migration - when it happened reads off the file, and
+    // "the newest" below means the newest copies, not the oldest data - 11-30, an old file's fresh copy would go first)
+    try { const t = new Date(); fs.utimesSync(to, t, t); } catch { /* not fatal */ }
     try {
       const dir = path.dirname(o.file);
       const base = path.basename(o.file);

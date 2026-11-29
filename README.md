@@ -74,7 +74,6 @@
 | 저장 형식이 바뀔 때 옛 파일 (최근 3개) | `%APPDATA%\homework-helper\homework.json.v<판>.bak` |
 | 화면 설정·이용 안내 동의 | `%APPDATA%\homework-helper\overlay.json` |
 | 앱 로그 (30일) | `%APPDATA%\homework-helper\logs\` |
-| 창 위치 (다른 오버레이와 겹치지 않게) | `%APPDATA%\mabimo-overlays\homework-helper.json` |
 
 - 저장 형식이 새 판에서 바뀌면 켤 때 옛 파일을 `.v<판>.bak`으로 남기고 새 형식으로 옮깁니다. 기록은 이어집니다.
 - 더 새 판이 저장한 파일이면 읽기만 하고 고치지 않습니다(☰에 ⚠).

@@ -389,10 +389,10 @@ function raise() {
     for (const w of [tipWin, toast && toast.window()]) if (w && !w.isDestroyed() && w.isVisible()) w.moveTop();
   }
 }
+// what a card of ours opens clear of: this program's own window (the overlays no longer avoid each other - user 2026-11-30)
 function overlayRects() {
   const out = [];
   if (win && !win.isDestroyed() && win.isVisible()) out.push(win.getBounds());
-  if (dock) for (const r of dock.others()) out.push({ x: r.x, y: r.y, width: r.w, height: r.h });
   return out;
 }
 
@@ -430,7 +430,6 @@ function place() {
   }
   win.setBounds({ x, y, width: w, height: h });
   updateVisibility();
-  if (dock) dock.publish(!appMode && win.isVisible() ? win.getBounds() : null);
   if (toast) toast.place();
 }
 function updateVisibility() {
@@ -630,7 +629,7 @@ function menuAct(id, opt) {
     case 'opacity': setOpacity(Number(opt)); return true;
     case 'notice': consent.ask({ dir: __dirname, iconDir: ASSETS, title: NOTICE_TITLE, mode: 'view', zoom: baseZoom, avoid: overlayRects, near: gameRectDip }); return false;
     case 'export': exportFile(); return false;
-    case 'import': setTimeout(() => openMenu(importConfirmItems, importConfirmAct), 0); return false;
+    case 'import': importFile(); return false;
     case 'applog': logCard(); return false;
     case 'quit': app.quit(); return false;
     default: return false;
@@ -721,8 +720,7 @@ function deleteModel(cid) {
 async function askDeleteChar(cid) {
   const m = deleteModel(cid);
   if (!m) return;
-  toPage({ type: 'menu', open: true });          // the overlay takes no clicks while the card is up
-  const yes = await confirmCard().ask(m);
+  const yes = await askCard(m);
   if (!yes) return;
   const r = store.removeChar(cid);
   if (!r.ok) say(r.why, 'warn');
@@ -751,26 +749,28 @@ function catMenuAct(cid, tid, id) {
   if (id === 'place') doOp({ op: 'place', char: cid, id: tid });
   else if (id === 'edit') { setEditing(true); editorUi.send({ type: 'form', id: tid }); }
   else if (id === 'clone') { const r = doOp({ op: 'task-clone', id: tid }); if (r && r.ok) { setEditing(true); editorUi.send({ type: 'form', id: r.id }); } }
-  else if (id === 'remove') setTimeout(() => openMenu(() => removeTaskItems(tid), (x) => removeTaskAct(tid, x)), 0);
+  else if (id === 'remove') askRemoveTask(tid);
   return false;
 }
-function removeTaskItems(tid) {
+// 내 숙제 지우기: the confirm card (user 2026-11-30: "한 번 더 묻기" is always the card, never a second menu)
+function removeModel(tid) {
   const t = store.task(tid);
+  if (!t) return null;
   const n = store.view().chars.filter((c) => c.rows.some((r) => r.id === tid)).length;
-  return [
-    { type: 'title', label: `'${t ? t.name : '?'}' 지우기` },
-    { type: 'info', label: n ? `캐릭터 ${n}명의 목록에서도 빠집니다` : '어느 캐릭터 목록에도 없습니다' },
-    { type: 'item', id: 'yes', label: '지우기', danger: true },
-    { type: 'item', id: 'no', label: '취소' },
-  ];
+  return { title: `'${t.name}' 지우기`, body: n ? `캐릭터 ${n}명의 목록에서도 빠지고 진행 기록이 같이 지워집니다.` : '어느 캐릭터 목록에도 없습니다.', yes: '지우기', danger: true };
 }
-function removeTaskAct(tid, id) {
-  if (id === 'yes') {
-    const r = store.removeTask(tid);
-    if (!r.ok) say(r.why, 'warn');
-    pushView();
-  }
-  return false;
+async function askRemoveTask(tid) {
+  const m = removeModel(tid);
+  if (!m) return;
+  if (!(await askCard(m))) return;
+  const r = store.removeTask(tid);
+  if (!r.ok) say(r.why, 'warn');
+  pushView();
+}
+// a confirm card over everything; the overlay takes no clicks meanwhile -> true = the action
+async function askCard(m) {
+  toPage({ type: 'menu', open: true });
+  return confirmCard().ask(m);
 }
 
 // ------------------------------------------------------- 내보내기 / 가져오기
@@ -787,23 +787,19 @@ async function exportFile() {
     if (l) notify({ text: '내보내지 못했습니다', level: 'warn', by: NAME, log: l.id });
   }
 }
-function importConfirmItems() {
-  return [
-    { type: 'title', label: '가져오기' },
-    { type: 'info', label: '지금의 캐릭터·숙제·기록을 파일 내용으로 바꿉니다' },
-    { type: 'item', id: 'pick', label: '파일 고르기…' },
-    { type: 'item', id: 'no', label: '취소' },
-  ];
-}
-function importConfirmAct(id) {
-  if (id === 'pick') importFile();
-  return false;
-}
+// 가져오기: the file first, then the confirm card says what it replaces with what (the current data is kept as
+// homework.json.before-import.bak - store.importData)
 async function importFile() {
   const r = await dialog.showOpenDialog({ title: `${NAME} 가져오기`, properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (r.canceled || !r.filePaths[0]) return;
   let raw;
   try { raw = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')); } catch { say('JSON 파일이 아닙니다', 'warn'); return; }
+  if (!raw || raw.app !== 'homework-helper' || !Array.isArray(raw.chars)) { say('숙제도우미 내보내기 파일이 아닙니다', 'warn'); return; }
+  const now = store.view();
+  const mine = (raw.custom || []).length;
+  const yes = await askCard({ title: '가져오기', yes: '바꾸기', danger: true,
+    body: `지금의 캐릭터 ${now.chars.length}명 · 기록을 이 파일의 캐릭터 ${raw.chars.length}명 · 내 숙제 ${mine}개로 바꿉니다. 지금 것은 homework.json.before-import.bak으로 남습니다.` });
+  if (!yes) return;
   const res = store.importData(raw);
   say(res.ok ? `가져왔습니다 · 캐릭터 ${res.chars}` : res.why, res.ok ? 'info' : 'warn');
   pushView();
@@ -1009,7 +1005,6 @@ if (!app.requestSingleInstanceLock()) {
       onState: (s) => toPage({ type: 'movemode', ...s }),
       onDrop,
     });
-    setInterval(() => { if (win && !win.isDestroyed() && !appMode && win.isVisible()) dock.publish(win.getBounds()); }, 5000);
     checkPeriod();
     setInterval(checkPeriod, 15 * 1000);
     if (FAKE_GAME) {
@@ -1054,7 +1049,6 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     quitting = true;
     if (applog) applog.close();
-    if (dock) dock.unpublish();
     try { if (tracker.proc) tracker.proc.kill(); } catch { /* gone */ }
   });
   app.on('window-all-closed', () => { if (!starting && !BrowserWindow.getAllWindows().length) app.quit(); });

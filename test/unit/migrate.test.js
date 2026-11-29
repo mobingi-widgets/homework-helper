@@ -89,6 +89,24 @@ for (const f of fixtures) {
   t.check('backups: only the newest 3 kept (the latest migration among them)', baks.length === 3 && baks.includes('many.json.v1.bak'), baks.join());
 }
 
+// ---------------------------------------------------------------- the copy's time = the migration's (not the old file's)
+{
+  const file = path.join(dir, 'old-time.json');
+  fs.copyFileSync(path.join(FIX, 'homework-v1.json'), file);
+  const long = new Date('2026-01-01T00:00:00Z');
+  fs.utimesSync(file, long, long);                 // the data itself is old
+  for (let i = 0; i < 3; i += 1) {                 // three newer copies of something else already there
+    fs.writeFileSync(`${file}.v${20 + i}.bak`, 'x');
+    const tt = new Date(Date.now() - 60000 + i * 1000);
+    fs.utimesSync(`${file}.v${20 + i}.bak`, tt, tt);
+  }
+  const t0 = Date.now();
+  S.create({ file, presets: PRESETS, now: () => now }).load();
+  const bak = `${file}.v1.bak`;
+  t.check('the copy stamped with the moment of the migration (the old file\'s own time was months ago)', fs.existsSync(bak) && fs.statSync(bak).mtimeMs >= t0 - 2000);
+  t.check('...so it is the newest: kept, the oldest other copy goes', fs.existsSync(bak) && !fs.existsSync(`${file}.v20.bak`) && fs.existsSync(`${file}.v22.bak`));
+}
+
 // ---------------------------------------------------------------- a newer version's file: read, never written
 {
   const file = path.join(dir, 'newer.json');
