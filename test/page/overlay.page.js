@@ -212,6 +212,18 @@ app.whenReady().then(async () => {
     t.check('the type badges filled by type: 일간 green, 주간 orange, 이벤트 pink, 목표 gold', badge.some((b) => /t-daily=rgb\(111, 211, 138\)/.test(b)) && badge.some((b) => /t-weekly=rgb\(255, 154, 60\)/.test(b))
       && badge.some((b) => /t-event(-weekly)?=rgb\(255, 143, 200\)/.test(b)) && badge.some((b) => /t-goal=rgb\(255, 211, 74\)/.test(b)), JSON.stringify(badge));
     await shot('all-presets');
+    // the fill in the type's colour, not the task's (user 2026-11-30: "레인보우처럼 됨"): some done, some partly, 일간 and 주간 mixed
+    for (const n of ['일일 미션 보상', '던전', '사냥터', '연금술', '주간 미션 보상', '레이드', '어비스', '이벤트 출석']) store.setCount(allChar, P[n], 99);
+    store.setCount(allChar, P['필드 보스'], 1); store.setCount(allChar, P['검은 구멍 (주간)'], 3); store.setCount(allChar, P['검은 덩어리 정화'], 0);
+    view();
+    await settle();
+    const fillOf = (name) => js(`getComputedStyle(${rowOf(name)}.querySelector('.fill')).backgroundColor`);
+    const [fDaily1, fDaily2, fWeek1, fWeek2, fEvent] = [await fillOf('던전'), await fillOf('연금술'), await fillOf('레이드'), await fillOf('어비스'), await fillOf('이벤트 출석')];
+    t.check('the fill: one colour per type whatever the task\'s colour (던전 blue / 연금술 teal both green; 레이드 / 어비스 red both orange)',
+      fDaily1 === fDaily2 && fWeek1 === fWeek2 && fDaily1 !== fWeek1 && fEvent !== fDaily1 && fEvent !== fWeek1, JSON.stringify([fDaily1, fWeek1, fEvent]));
+    t.check('...the name keeps the task\'s colour', await js(`getComputedStyle(${rowOf('던전')}.querySelector('.nm')).color !== getComputedStyle(${rowOf('연금술')}.querySelector('.nm')).color`));
+    t.check('...일일 / 주간 buttons in their type\'s colour, 모두 neutral', await js(`(() => { const f = (g) => getComputedStyle(document.querySelector('.gbtn[data-g=' + g + ']')).getPropertyValue('--fill').trim();
+      return f('daily') !== f('weekly') && f('all') !== f('daily') && f('all') !== f('weekly'); })()`));
     cfg.char = chars[3];
     view();
     await settle();

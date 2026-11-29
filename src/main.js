@@ -15,6 +15,8 @@
 // (src/shared/offscreen.js) - before anything here or in src/shared takes BrowserWindow
 if (process.env.HH_OFFSCREEN) require('./shared/offscreen').install();
 const { app, BrowserWindow, ipcMain, screen, Tray, nativeImage, dialog } = require('electron');
+// HH_PROFILE=<seconds>: count what the app does meanwhile, then quit (profile.js - a developer's measurement, off unless set)
+const prof = process.env.HH_PROFILE ? require('./profile').install({ app, ipcMain, BrowserWindow }) : null;
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -410,6 +412,7 @@ function overlayRects() {
 }
 
 function place() {
+  if (prof) prof.bump('place()');
   if (!win || win.isDestroyed() || isDragging()) return;
   const g = gameRectDip();
   const gz = g ? Math.max(0.75, Math.min(1.6, g.height / REF_GAME_HEIGHT)) : 1;
@@ -557,6 +560,7 @@ function startTracker() {
       lines += 1;
       if (tracker.dead) { tracker.dead = false; pushProblems(); }
       game = obj;
+      if (prof) prof.bump('tracker line');
       checkMode();
       place();
     }

@@ -276,3 +276,27 @@ body.short .empty { padding: 3px 4px; text-align: left; }
 .ty.t-event-weekly, .ty.t-event { background: var(--ty-event); color: var(--ty-ink); }
 .ty.t-goal { background: var(--ty-goal); color: var(--ty-ink); }
 .ty { text-shadow: none; font-weight: 700; }
+
+/* the progress fill in the type badge's colour (user 2026-11-30: rows filled in each task's own colour looked like a
+   rainbow) - the name and icon keep the task's colour; partly done lighter, done stronger, as before. 일일 / 주간 buttons
+   in their type's colour; 모두 and the character tabs mix types: the neutral blue stays. */
+.row.k-daily { --tyc: var(--ty-daily); }
+.row.k-weekly { --tyc: var(--ty-weekly); }
+.row.k-event-weekly, .row.k-event { --tyc: var(--ty-event); }
+.row.k-goal { --tyc: var(--ty-goal); }
+.row .fill { background: color-mix(in srgb, var(--tyc, var(--fill)) 24%, transparent); }
+.row.done .fill { background: color-mix(in srgb, var(--tyc, var(--fill)) 40%, transparent); }
+.gbtn[data-g=daily] { --fill: var(--ty-daily); }
+.gbtn[data-g=weekly] { --fill: var(--ty-weekly); }
+
+/* 모두 and the character tabs: the fill's colour by how far along (user 2026-11-30: "진행도에 따라 적색 -> 청색") - red
+   when little is done, blue when all is; through violet (oklch, the shorter way round the hue circle), so it never passes
+   the green / yellow / orange of the type badges. The width is the progress, as before; 100 % a little stronger. */
+:root { --prog-lo: #ff5a4e; --prog-hi: #4f8dff; }
+.ctab, .gbtn[data-g=all] { --pc: color-mix(in oklch shorter hue, var(--prog-hi) calc(var(--p, 0) * 100%), var(--prog-lo)); }
+.gbtn[data-g=all] { --fill: var(--pc); }
+.ctab, .ctab.on { background-image: linear-gradient(90deg, color-mix(in srgb, var(--pc) 45%, transparent) calc(var(--p, 0) * 100%), transparent 0); }
+.ctab.full:not(.on), .ctab.full.on { background-image: none; background-color: color-mix(in srgb, var(--pc) 62%, rgba(30, 34, 40, .75)); }
+/* the picked tab: a white underline and white text (its old blue background would mix with the red -> blue fill) */
+.ctab.on { background-color: rgba(30, 34, 40, .9); color: var(--white); box-shadow: inset 0 -2px 0 var(--white); }
+body.up .ctab.on { box-shadow: inset 0 2px 0 var(--white); }

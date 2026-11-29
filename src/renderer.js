@@ -102,6 +102,7 @@ function rowEl(r) {
   d.classList.toggle('past', r.past);
   if (r.color && COLORS[r.color]) d.style.setProperty('--c', COLORS[r.color]);
   d.style.setProperty('--p', String(r.pct || 0));
+  if (r.type) d.classList.add(`k-${r.type}`);      // (the fill takes the type badge's colour - user 2026-11-30)
   d.append(el('span', 'fill'));
   if (r.kind === 'count' && !r.gone) {
     const m = el('span', `minus${r.n > 0 ? '' : ' off'}`, '−');
