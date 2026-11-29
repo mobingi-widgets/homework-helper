@@ -129,13 +129,19 @@ let store = null;
 function openStore() {
   store = storeLib.create({ file: path.join(app.getPath('userData'), 'homework.json'), presets: path.join(__dirname, 'presets.json') });
   store.load();
+  // (the data's shape: brought up from an older one - a copy kept; or a newer app's - read only, said in the ☰ ⚠)
+  const m = store.migrated();
+  if (m) logLine('info', '데이터', `저장 형식 v${m.from} → v${m.to}`, m.backup ? `이전 파일 보관: ${path.basename(m.backup)}` : '');
+  if (store.readOnly()) logLine('warn', '데이터', store.readOnly());
 }
 // the page's picture of everything (ids go to the page to say which row - never shown, never copied as text)
 function pushView() {
   if (!store) return;
   const v = store.view();
   if (!v.chars.some((c) => c.id === cfg.char)) saveCfg({ char: v.chars[0] ? v.chars[0].id : null });
-  toPage({ type: 'view', ...v, char: cfg.char, leftOnly: !!cfg.leftOnly, group: cfg.group, editing, icons: iconList() });
+  const m = { type: 'view', ...v, char: cfg.char, leftOnly: !!cfg.leftOnly, group: cfg.group, editing, icons: iconList() };
+  toPage(m);
+  if (editorUi) editorUi.send(m);
 }
 // the icons a task may wear (assets/icons/game/index.json: [{ id, label }])
 let icons = null;
@@ -183,11 +189,16 @@ function doOp(a) {
   if (r && !r.ok && r.why) say(r.why, 'warn');
   if (a.op === 'paste' && r && r.ok) say(r.skipped ? `${r.added}개 붙여넣음 · ${r.skipped}개는 이미 있음` : `${r.added}개 붙여넣음`);
   if (a.op === 'char-add' && r && r.ok) saveCfg({ char: r.id });
+  if (a.op === 'char-add' && r && r.ok && editorUi) editorUi.send({ type: 'rename', char: r.id });
   pushView();
   return r;
 }
 // a short message in the bubble under the ☰
-function say(text, level = 'info', sec = 3) { toPage({ type: 'update-toast', text, level, sec }); }
+// (with 숙제 편집 up: in its hint line instead - the overlay's bubble may be under it)
+function say(text, level = 'info', sec = 3) {
+  if (editorUi && editorUi.isOpen()) editorUi.send({ type: 'said', text });
+  else toPage({ type: 'update-toast', text, level, sec });
+}
 
 // ------------------------------------------------------------------- 앱 로그
 let applog = null;
@@ -213,6 +224,7 @@ function notify(m) { return toast ? toast.notify(m) : false; }
 function problems() {
   const out = [];
   if (tracker.dead) out.push(`게임 창 추적 안 됨 — ${tracker.error || '알 수 없음'}`);
+  if (store && store.readOnly()) out.push(`${store.readOnly()} — 앱을 업데이트하세요`);
   return out;
 }
 let lastProblems = '';
@@ -306,7 +318,7 @@ function setMode(on) {
     if (cfg.appPos) win.setPosition(cfg.appPos.x, cfg.appPos.y);
   } else {
     if (win.isMinimized()) win.restore();
-    win.setFocusable(editing);
+    win.setFocusable(false);
     win.setSkipTaskbar(true);
     win.setAlwaysOnTop(true, 'screen-saver');
     win.setIgnoreMouseEvents(true, { forward: true });
@@ -372,7 +384,7 @@ function raise() {
   if (ctx && ctx.isOpen()) return;
   win.setAlwaysOnTop(true, 'screen-saver');
   win.moveTop();
-  const up = [uui && uui.keepTop(), consent.keepTop(), logUi && logUi.keepTop(), confirmUi && confirmUi.keepTop()];
+  const up = [uui && uui.keepTop(), consent.keepTop(), logUi && logUi.keepTop(), editorUi && editorUi.keepTop(), confirmUi && confirmUi.keepTop()];
   if (up.some(Boolean)) {
     for (const w of [tipWin, toast && toast.window()]) if (w && !w.isDestroyed() && w.isVisible()) w.moveTop();
   }
@@ -471,12 +483,35 @@ function windowState() {
 
 // ------------------------------------------------------------ 편집 모드
 // On: the window may take the keyboard and takes it now; off: it may not, and gives it back (the game is next under it).
-function setEditing(on) {
-  on = !!on;
-  if (on === editing || !win || win.isDestroyed()) return;
-  editing = on;
-  if (!appMode) win.setFocusable(on);
-  if (on) { updateVisibility(); win.focus(); } else if (!appMode) win.blur();
+// 숙제 편집 (user 2026-11-30): a card window of its own (editor-ui.js) in place of an edit mode in the overlay - the
+// overlay stays for looking and checking and never takes the keyboard; the card does while it is up.
+let editorUi = null;
+function editor() {
+  if (!editorUi) {
+    editorUi = require('./editor-ui').create({
+      zoom: () => baseZoom, near: () => gameRectDip(), avoid: overlayRects, title: NAME,
+      onAct: editorAct,
+      onClose: () => { editing = false; pushView(); },
+    });
+  }
+  return editorUi;
+}
+function editorAct(action, arg) {
+  if (action === 'do') doOp(arg);
+  else if (action === 'char') { if (store && store.view().chars.some((c) => c.id === arg)) { saveCfg({ char: arg }); pushView(); } }
+  else if (action === 'row-menu') { if (arg) openMenu(() => rowMenuItems(arg.char, arg.ids), (id, opt) => rowMenuAct(arg.char, arg.ids, id, opt)); }
+  else if (action === 'tab-menu') openMenu(() => tabMenuItems(arg), (id) => tabMenuAct(arg, id));
+  else if (action === 'cat-menu') { if (arg) openMenu(() => catMenuItems(arg.char, arg.id), (id) => catMenuAct(arg.char, arg.id, id)); }
+}
+// open (with a tab to rename at once - a double-click on the overlay's tab) or close the card
+function setEditing(on, rename) {
+  if (!on) { if (editorUi) editorUi.close(); return; }
+  if (!store) return;
+  editing = true;
+  if (cfg.show === 'hidden') setShow(cfg.showBefore || 'always');
+  const v = store.view();
+  editor().open({ type: 'view', ...v, char: cfg.char, leftOnly: !!cfg.leftOnly, group: cfg.group, editing, icons: iconList(), rename: rename || null });
+  if (rename) editorUi.send({ type: 'rename', char: rename });
   pushView();
 }
 
@@ -539,7 +574,7 @@ function menuItems() {
   const nd = storeLib.nextReset('daily', now);
   items.push({ type: 'title', label: `📋 ${NAME}`, value: `초기화 ${inText(nd - now)}`,
     tip: `일간 매일 06:00 · 주간 월요일 06:00 · 이벤트(주간) 목요일 06:00 (한국 시간)` });
-  items.push({ type: 'item', id: 'edit', label: editing ? '편집 끝내기' : '편집 모드', tip: '숙제 넣기·빼기·순서, 여러 줄 선택·복사·붙여넣기, 탭 이름' });
+  items.push({ type: 'item', id: 'edit', label: editing ? '숙제 편집 닫기' : '숙제 편집', tip: '캐릭터별 숙제 넣기·빼기·순서, 내 숙제, 캐릭터 이름' });
   items.push({
     type: 'segment', id: 'leftonly', label: '보기', tip: '남은 것만: 끝낸 숙제와 \'안 함\'을 숨깁니다',
     options: [['all', '전부'], ['left', '남은 것만']].map(([id, label]) => ({ id, label, on: !!cfg.leftOnly === (id === 'left') })),
@@ -660,10 +695,10 @@ function tabMenuItems(cid) {
 function tabMenuAct(cid, id) {
   const all = store.view().chars;
   const i = all.findIndex((c) => c.id === cid);
-  if (id === 'rename') toPage({ type: 'rename', char: cid });
+  if (id === 'rename') setEditing(true, cid);
   else if (id === 'left') doOp({ op: 'char-move', char: cid, to: i - 1 });
   else if (id === 'right') doOp({ op: 'char-move', char: cid, to: i + 1 });
-  else if (id === 'add') { const r = doOp({ op: 'char-add' }); if (r && r.ok) toPage({ type: 'rename', char: r.id }); }
+  else if (id === 'add') { const r = doOp({ op: 'char-add' }); if (r && r.ok) setEditing(true, r.id); }
   else if (id === 'delete') askDeleteChar(cid);
   return false;
 }
@@ -673,7 +708,7 @@ let confirmUi = null;
 function confirmCard() {
   if (!confirmUi) {
     confirmUi = require('./confirm-ui').create({ zoom: () => baseZoom, near: () => gameRectDip(), avoid: overlayRects, title: NAME,
-      onClose: () => { toPage({ type: 'menu', open: false }); if (editing && win && !win.isDestroyed()) win.focus(); } });
+      onClose: () => { toPage({ type: 'menu', open: false }); if (editorUi && editorUi.window()) editorUi.window().focus(); } });
   }
   return confirmUi;
 }
@@ -714,8 +749,8 @@ function catMenuItems(cid, tid) {
 }
 function catMenuAct(cid, tid, id) {
   if (id === 'place') doOp({ op: 'place', char: cid, id: tid });
-  else if (id === 'edit') toPage({ type: 'form', id: tid });
-  else if (id === 'clone') { const r = doOp({ op: 'task-clone', id: tid }); if (r && r.ok) toPage({ type: 'form', id: r.id }); }
+  else if (id === 'edit') { setEditing(true); editorUi.send({ type: 'form', id: tid }); }
+  else if (id === 'clone') { const r = doOp({ op: 'task-clone', id: tid }); if (r && r.ok) { setEditing(true); editorUi.send({ type: 'form', id: r.id }); } }
   else if (id === 'remove') setTimeout(() => openMenu(() => removeTaskItems(tid), (x) => removeTaskAct(tid, x)), 0);
   return false;
 }
@@ -865,7 +900,7 @@ ipcMain.on('ui', (_e, action, arg) => {
   } else if (action === 'do') {
     doOp(arg);
   } else if (action === 'edit') {
-    setEditing(!!arg);
+    setEditing(!!arg, arg && arg.rename);
   } else if (action === 'row-menu') {
     if (arg && store) openMenu(() => rowMenuItems(arg.char, arg.ids), (id, opt) => rowMenuAct(arg.char, arg.ids, id, opt));
   } else if (action === 'tab-menu') {
@@ -987,10 +1022,16 @@ if (!app.requestSingleInstanceLock()) {
             "({ tabs: document.querySelectorAll('.ctab').length, rows: document.querySelectorAll('#list .row').length, groups: document.querySelectorAll('.gbtn').length, text: document.body.innerText })").catch((e) => ({ error: String(e) }));
           let menu = null;
           try { menu = menuItems().map((i) => i.label || i.type); } catch (e) { menu = String(e); }
+          // 숙제 편집: its own card window (the overlay never takes the keyboard), its page drawn, gone when closed
           setEditing(true);
-          const focusable = win.isFocusable();
+          await new Promise((r) => setTimeout(r, 1500));
+          const ew = editorUi && editorUi.window();
+          const editorPage = ew ? await ew.webContents.executeJavaScript(
+            "({ chips: document.querySelectorAll('.chip[data-id]').length, cats: document.querySelectorAll('#cats .item').length })").catch((e) => ({ error: String(e) })) : null;
+          const edit = { open: !!(editorUi && editorUi.isOpen()), overlayFocusable: win.isFocusable(), page: editorPage, bounds: ew ? ew.getBounds() : null };
           setEditing(false);
-          fs.writeFileSync(process.env.HH_SMOKE, JSON.stringify({ bounds: win.getBounds(), visible: win.isVisible(), page, menu, focusable, after: win.isFocusable(),
+          edit.closed = !(editorUi && editorUi.isOpen());
+          fs.writeFileSync(process.env.HH_SMOKE, JSON.stringify({ bounds: win.getBounds(), visible: win.isVisible(), page, menu, edit,
             data: fs.existsSync(path.join(app.getPath('userData'), 'homework.json')) }));
           app.quit();
         }, 2500);

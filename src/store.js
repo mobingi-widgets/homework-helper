@@ -16,7 +16,11 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const VERSION = 1;
+const migrations = require('./migrations');
+
+// the file's shape (migrations.js brings an older one up; a newer one is read, never written)
+const VERSION = migrations.SCHEMA;
+const BACKUPS_KEPT = 3;
 const TYPES = {
   daily: { label: '일간', every: 1, from: null },
   weekly: { label: '주간', every: 7, from: 1 },          // Monday
@@ -83,6 +87,15 @@ function progress(rowList, g) {
   return { pct: rs.reduce((s, r) => s + r.pct, 0) / rs.length, done: rs.filter((r) => r.done).length, total: rs.length };
 }
 
+// 수량형 <-> 수행형 / another goal (user 2026-11-30): one integer either way. Done stays done (at the new goal), a
+// 수량형 made 수행형 keeps whether it was done, otherwise the count stays, cut to the new goal.
+function convert(n, oldKind, oldGoal, newKind, newGoal) {
+  const wasDone = n >= oldGoal;
+  if (newKind === 'check') return wasDone ? 1 : 0;
+  if (oldKind === 'check') return wasDone ? newGoal : 0;
+  return Math.max(0, Math.min(n, newGoal));
+}
+
 const isDefault = (id) => typeof id === 'string' && id.startsWith('default-');
 const isCustom = (id) => typeof id === 'string' && id.startsWith('custom-');
 const clean = (s, max) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -108,18 +121,35 @@ function create(o) {
     for (const name of DEFAULT_CHARS) chars.push({ id: `char-${crypto.randomUUID()}`, name });
     return { version: VERSION, chars, custom: [], lists: {}, progress: {}, looks: {} };
   }
-  // A fresh start is written at once (the characters keep their ids from the first run). A file that cannot be read
-  // (or is from another version) is kept aside as <file>.broken first - never overwritten unseen.
+  // A fresh start is written at once (the characters keep their ids from the first run). An older shape is brought up
+  // (migrations.js) after a copy of the file as it was (<file>.v<old>.bak, the newest few kept). A newer shape (a newer
+  // app wrote it): read, never written - every change is refused (readOnly). A file that cannot be read at all is kept
+  // aside as <file>.broken - never overwritten unseen.
+  let readOnly = null;              // why, while the file is from a newer version
+  let migrated = null;              // { from, to, backup } when this load brought the file up
   function load() {
     let made = false;
+    readOnly = null;
+    migrated = null;
+    let raw;
     try {
-      const raw = JSON.parse(fs.readFileSync(o.file, 'utf8'));
-      if (raw && raw.version === VERSION) d = raw;
-      else { keepAside(); d = fresh(); made = true; }
+      raw = JSON.parse(fs.readFileSync(o.file, 'utf8'));
     } catch (e) {
       if (e.code !== 'ENOENT') keepAside();
-      d = fresh();
-      made = true;
+      raw = null;
+    }
+    if (!raw) { d = fresh(); made = true; }
+    else {
+      let m = null;
+      try { m = migrations.migrate(raw, { presets: presets.items }); } catch { m = null; }
+      if (!m) { keepAside(); d = fresh(); made = true; }
+      else if (m.newer) { d = m.data; readOnly = `더 새 판(${m.from})이 저장한 데이터 — 읽기만 합니다`; }
+      else if (m.from < m.to) {
+        const backup = backupOld(m.from);
+        d = m.data;
+        migrated = { from: m.from, to: m.to, backup };
+        made = true;
+      } else d = m.data;
     }
     d.chars = Array.isArray(d.chars) ? d.chars.filter((c) => c && c.id) : [];
     d.custom = Array.isArray(d.custom) ? d.custom.filter((t) => t && isCustom(t.id) && TYPES[t.type]) : [];
@@ -133,7 +163,21 @@ function create(o) {
   function keepAside() {
     try { fs.copyFileSync(o.file, `${o.file}.broken`); } catch { /* nothing to keep */ }
   }
+  // the file as it was before a migration; only the newest BACKUPS_KEPT such copies stay
+  function backupOld(from) {
+    const to = `${o.file}.v${from}.bak`;
+    try { fs.copyFileSync(o.file, to); } catch { return null; }
+    try {
+      const dir = path.dirname(o.file);
+      const base = path.basename(o.file);
+      const baks = fs.readdirSync(dir).filter((f) => f.startsWith(`${base}.v`) && f.endsWith('.bak'))
+        .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
+      for (const b of baks.slice(BACKUPS_KEPT)) fs.unlinkSync(path.join(dir, b.f));
+    } catch { /* old copies stay: not fatal */ }
+    return to;
+  }
   function save() {
+    if (readOnly) throw new Error(readOnly);
     const dir = path.dirname(o.file);
     fs.mkdirSync(dir, { recursive: true });
     const tmp = `${o.file}.${process.pid}.tmp`;
@@ -142,7 +186,12 @@ function create(o) {
   }
   const data = () => d || load();
   const fail = (why) => ({ ok: false, why });
-  const done = (extra) => { save(); return { ok: true, ...extra }; };
+  // a change kept; in a newer version's file nothing is kept: read again (the change in memory undone), refused
+  const done = (extra) => {
+    if (readOnly) { const why = readOnly; load(); return fail(why); }
+    save();
+    return { ok: true, ...extra };
+  };
 
   // ------------------------------------------------------------------ tasks
   // a task by id: the app's (builtin), the user's, or null (a default one no longer offered, or nothing)
@@ -203,14 +252,13 @@ function create(o) {
     // 수량형 <-> 수행형 (user 2026-11-30): progress is one integer either way; done stays done, undone stays undone
     const oldGoal = t.kind === 'count' ? t.goal : 1;
     const newGoal = c.kind === 'count' ? c.goal : 1;
-    if (oldGoal !== newGoal) {
+    if (oldGoal !== newGoal || t.kind !== c.kind) {
       for (const per of Object.values(data().progress)) {
         const p = per[id];
         if (!p) continue;
-        const wasDone = (p.n || 0) >= oldGoal;
-        if (c.kind === 'check') p.n = wasDone ? 1 : 0;          // 수량형 -> 수행형: 완료 여부 그대로
-        else if (wasDone && t.kind === 'check') p.n = newGoal;   // 수행형 체크 -> 수량형: 다 한 것으로
-        else p.n = Math.min(p.n || 0, newGoal);                  // 목표가 줄면 목표까지
+        p.n = convert(p.n || 0, t.kind, oldGoal, c.kind, newGoal);
+        p.k = c.kind;
+        p.g = newGoal;
       }
     }
     Object.assign(t, c);
@@ -341,11 +389,16 @@ function create(o) {
   }
   // the whole data for 내보내기, and 가져오기 (replaces it; the shape checked by load's rules)
   function exportData() { return { app: 'homework-helper', ...JSON.parse(JSON.stringify(data())) }; }
+  // (an export from an older version comes up like the file would; one from a newer version is refused; what was here
+  // before is kept as <file>.before-import.bak)
   function importData(raw) {
-    if (!raw || raw.app !== 'homework-helper' || raw.version !== VERSION || !Array.isArray(raw.chars) || !raw.chars.length) return fail('숙제도우미 내보내기 파일이 아닙니다');
+    if (!raw || raw.app !== 'homework-helper' || !Number.isInteger(raw.version) || raw.version < 1 || !Array.isArray(raw.chars) || !raw.chars.length) return fail('숙제도우미 내보내기 파일이 아닙니다');
+    if (raw.version > VERSION) return fail('더 새 판에서 내보낸 파일입니다 — 앱을 먼저 업데이트하세요');
+    if (readOnly) return fail(readOnly);
     const keep = d;
     try {
       const { app: _a, ...rest } = raw;
+      try { fs.copyFileSync(o.file, `${o.file}.before-import.bak`); } catch { /* nothing yet */ }
       fs.writeFileSync(`${o.file}.import.tmp`, JSON.stringify(rest));
       fs.renameSync(`${o.file}.import.tmp`, o.file);
       load();
@@ -370,7 +423,11 @@ function create(o) {
     const p = ((data().progress[cid] || {})[id]) || null;
     if (!t || !p) return 0;
     const s = periodStart(t.type, now());
-    return s != null && p.at !== s ? 0 : p.n || 0;
+    if (s != null && p.at !== s) return 0;
+    // kept under another goal or kind (an app task retuned by a newer presets edition): the same integer rule as an edit
+    const goal = t.kind === 'count' ? t.goal : 1;
+    if (p.g != null && (p.g !== goal || (p.k && p.k !== t.kind))) return convert(p.n || 0, p.k || (p.g === 1 ? 'check' : 'count'), p.g, t.kind, goal);
+    return Math.min(p.n || 0, goal);
   }
   function setCount(cid, id, n) {
     const t = task(id);
@@ -380,7 +437,7 @@ function create(o) {
     const v = Math.max(0, Math.min(max, Math.round(Number(n) || 0)));
     const all = data();
     all.progress[cid] = all.progress[cid] || {};
-    all.progress[cid][id] = { n: v, at: periodStart(t.type, now()) };
+    all.progress[cid][id] = { n: v, at: periodStart(t.type, now()), k: t.kind, g: max };
     return done({ n: v });
   }
   const toggle = (cid, id) => setCount(cid, id, count(cid, id) ? 0 : 1);
@@ -415,8 +472,8 @@ function create(o) {
     };
   }
 
-  return { load, save, data, view, rows, task, catalog, addTask, editTask, removeTask, cloneTask, setLook,
+  return { load, save, data, view, rows, task, catalog, readOnly: () => readOnly, migrated: () => migrated, addTask, editTask, removeTask, cloneTask, setLook,
     addChar, renameChar, removeChar, moveChar, place, unplace, unplaceMany, moveMany, paste, setLevel, setLevelMany, exportData, importData, count, setCount, toggle, bump };
 }
 
-module.exports = { create, loadPresets, progress, inGroup, GROUPS, periodStart, nextReset, daysLeft, isDefault, isCustom, TYPES, TYPE_ORDER, KINDS, LEVELS, COLORS, NAME_MAX, MEMO_MAX, CHAR_MAX };
+module.exports = { SCHEMA: VERSION, create, loadPresets, progress, inGroup, GROUPS, periodStart, nextReset, daysLeft, isDefault, isCustom, TYPES, TYPE_ORDER, KINDS, LEVELS, COLORS, NAME_MAX, MEMO_MAX, CHAR_MAX };

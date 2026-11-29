@@ -152,7 +152,7 @@ st.removeTask(C);
 t.check('a deleted custom one leaves every list', !st.rows(A).some((r) => r.id === C) && !st.rows(B).some((r) => r.id === C) && !st.task(C));
 
 // ---------------------------------------------------------------- saving
-t.check('saved: valid JSON, no temp file left', JSON.parse(fs.readFileSync(file, 'utf8')).version === 1 && !fs.readdirSync(dir).some((f) => f.endsWith('.tmp')));
+t.check('saved: valid JSON, no temp file left', JSON.parse(fs.readFileSync(file, 'utf8')).version === S.SCHEMA && !fs.readdirSync(dir).some((f) => f.endsWith('.tmp')));
 st = S.create({ file, presets: P1, now: () => now });
 t.check('read back: the same characters and lists', st.view().chars[2].name === '본캐' && st.rows(B).some((r) => r.id === D1));
 
@@ -172,6 +172,25 @@ t.check('a dropped default: still in the list, 더 이상 제공 안 함, kept (
 t.check('...it takes no progress, can be removed', !st.toggle(B, D2).ok && st.unplace(B, D2).ok);
 t.check('...the copy made from it lives on', st.task(clone.id) && st.task(clone.id).from === D1);
 t.check('an unknown id in the file does not break the view', (() => { st.data().lists[B].push({ id: 'default-gone', level: 'must' }); return st.rows(B).some((r) => r.gone); })());
+
+// ---------------------------------------------------------------- an app task retuned by an edition (뱅가드 브리치 3 -> 수행형 1)
+{
+  const f2 = path.join(dir, 'retune.json');
+  const E1 = { edition: 1, items: [{ id: D1, name: 'v', type: 'weekly', kind: 'count', goal: 3 }, { id: D2, name: 's', type: 'weekly', kind: 'count', goal: 1 },
+    { id: D3, name: 'b', type: 'daily', kind: 'count', goal: 1 }] };
+  const E2 = { edition: 2, items: [{ id: D1, name: 'v', type: 'weekly', kind: 'check' }, { id: D2, name: 's', type: 'weekly', kind: 'count', goal: 7 },
+    { id: D3, name: 'b', type: 'daily', kind: 'check' }] };
+  let a = S.create({ file: f2, presets: E1, now: () => now });
+  const [X, Y] = a.view().chars.map((c) => c.id);
+  for (const c of [X, Y]) for (const id of [D1, D2, D3]) a.place(c, id);
+  a.setCount(X, D1, 2); a.setCount(Y, D1, 3); a.setCount(X, D2, 1); a.setCount(X, D3, 1);
+  a = S.create({ file: f2, presets: E2, now: () => now });
+  t.check('edition: 수량형 2/3 -> 수행형: not done (0); 3/3 -> done (1)', a.count(X, D1) === 0 && a.count(Y, D1) === 1);
+  t.check('edition: goal 1 -> 7 (done 1/1): the count kept, 1/7', a.count(X, D2) === 1 && !a.rows(X).find((r) => r.id === D2).done);
+  t.check('edition: 수량형 1/1 -> 수행형 (검은 구멍 일일): still done', a.count(X, D3) === 1);
+  a.bump(X, D2, 1);
+  t.check('...counting on from there: 2/7, kept under the new goal', a.count(X, D2) === 2 && a.data().progress[X][D2].g === 7);
+}
 
 // ---------------------------------------------------------------- 모아보기 · progress (the fill)
 const R = (type, n, goal, level = 'must', extra = {}) => ({ type, n, goal, pct: Math.min(1, n / goal), done: n >= goal, level, gone: false, past: false, ...extra });
@@ -196,14 +215,14 @@ const st2 = S.create({ file: other, presets: P2, now: () => now });
 t.check('가져오기: refuses what is not ours', !st2.importData({ hello: 1 }).ok && !st2.importData(null).ok);
 const imp = st2.importData(JSON.parse(JSON.stringify(exp)));
 t.check('가져오기: the exported data in place', imp.ok && st2.view().chars.map((c) => c.name).join() === st.view().chars.map((c) => c.name).join()
-  && JSON.parse(fs.readFileSync(other, 'utf8')).version === 1);
+  && JSON.parse(fs.readFileSync(other, 'utf8')).version === S.SCHEMA);
 
 // ---------------------------------------------------------------- a broken file
 fs.writeFileSync(path.join(dir, 'broken.json'), '{not json');
 const st3 = S.create({ file: path.join(dir, 'broken.json'), presets: P2, now: () => now });
 t.check('a broken file: a fresh start, no exception', st3.view().chars.length === 2);
 t.check('...the broken one kept aside (.broken), the fresh one written', fs.readFileSync(path.join(dir, 'broken.json.broken'), 'utf8') === '{not json'
-  && JSON.parse(fs.readFileSync(path.join(dir, 'broken.json'), 'utf8')).version === 1);
+  && JSON.parse(fs.readFileSync(path.join(dir, 'broken.json'), 'utf8')).version === S.SCHEMA);
 const fresh = path.join(dir, 'fresh.json');
 const ids1 = S.create({ file: fresh, presets: P2 }).view().chars.map((c) => c.id).join();
 t.check('a first start is written at once: the same character ids next time', S.create({ file: fresh, presets: P2 }).view().chars.map((c) => c.id).join() === ids1

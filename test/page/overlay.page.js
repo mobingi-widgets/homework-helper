@@ -1,12 +1,11 @@
 // The overlay page (index.html + renderer.js), offscreen, with a stand-in main: a real store (a temp file, the real
 // presets) and main.js's own OPS (pulled out with extract.js) - what the page sends is applied and the view comes back.
 // Made-up characters only (본캐 / 부캐 / 부캐2 / 부캐3 - a first run's two and two added with +).
-// - normal: tabs, rows (수행형 box, 수량형 − n/N), a click = done / +1, − = −1; the fill (row, 모아보기 buttons, tabs)
+// For looking and checking only (editing is 숙제 편집 - test/page/editor.page.js):
+// - tabs, rows (수행형 box, 수량형 − n/N), a click = done / +1, − = −1; the fill (row, 모아보기 buttons, tabs)
 // - 모아보기 모두 / 주간 / 일일: the rows shown, kept (ui 'group')
-// - 편집 모드: click / Ctrl / Shift selection, Ctrl+A = the shown rows only, Ctrl+C, another tab, Ctrl+V (skipped ones
-//   said), Delete; a drag of several (by the shown index, with a 모아보기 on); a catalog task dropped in
-// - a tab renamed in place (double-click, out of 편집 모드 first asks for it); empty names refused
-// - the form: a new 수량형 task with an icon and a colour; an app task: only its look changes
+// - ✎ / a double-click on a tab -> 숙제 편집 asked of main (with that tab to rename); right-click a row -> its menu
+// - a tab dragged to a new place (the drop bar, Esc / off the row = nothing)
 // - no id anywhere on the page's text or tooltips
 // Pictures: <MOBINGI_TEST_OUT>/overlay/*.png
 const { app, BrowserWindow, ipcMain } = require('electron');
@@ -36,11 +35,11 @@ app.whenReady().then(async () => {
     // made-up characters, a list each, progress: 0 % / some / all of 일일
     store.addChar(); store.addChar();             // a first run has 본캐 / 부캐; + adds 부캐2, 부캐3
     const chars = store.view().chars.map((c) => c.id);
-    const daily = ['일일 미션 보상', '던전', '검은 구멍', '연금술', '아르바이트·사이드 퀘스트'];
+    const daily = ['일일 미션 보상', '던전', '검은 구멍 (일일)', '연금술', '아르바이트·사이드 퀘스트'];
     const weekly = ['주간 미션 보상', '필드 보스', '레이드', '어비스', '심층 던전', '이벤트 출석'];
     for (const c of chars.slice(0, 3)) for (const n of [...daily, ...weekly]) store.place(c, P[n]);
     store.setLevel(chars[0], P['아르바이트·사이드 퀘스트'], 'want');
-    store.setLevel(chars[0], P['검은 구멍'], 'skip');
+    store.setLevel(chars[0], P['검은 구멍 (일일)'], 'skip');
     store.addTask({ name: '은동전 모두 쓰기', type: 'daily', kind: 'check', memo: '상점 두 곳' });
     const coin = store.catalog().find((x) => x.name === '은동전 모두 쓰기').id;
     store.setLook(coin, { icon: 'cashshop', color: 'gold' });
@@ -51,19 +50,19 @@ app.whenReady().then(async () => {
     store.setCount(chars[1], P['레이드'], 1);
 
     let cfg = { char: chars[0], leftOnly: false, group: 'all' };
-    let editing = false;
     const ui = [];
     const win = new BrowserWindow({ width: 300, height: 640, show: false, frame: false, transparent: true, backgroundColor: '#00000000',
       webPreferences: { offscreen: true, preload: path.join(SRC, 'preload.js'), contextIsolation: true, sandbox: false } });
     const feed = (d) => win.webContents.send('feed', d);
-    const view = () => feed({ type: 'view', ...store.view(), char: cfg.char, leftOnly: cfg.leftOnly, group: cfg.group, editing, icons });
+    const view = () => feed({ type: 'view', ...store.view(), char: cfg.char, leftOnly: cfg.leftOnly, group: cfg.group, editing: false, icons });
     ipcMain.on('ui', (_e, action, arg) => {
       ui.push([action, arg]);
       if (action === 'do' && OPS[arg.op]) { OPS[arg.op](arg); view(); }
       else if (action === 'char') { cfg.char = arg; view(); }
       else if (action === 'group') { cfg.group = arg; view(); }
-      else if (action === 'edit') { editing = !!arg; view(); }
     });
+    const pageErrors = [];
+    win.webContents.on('console-message', (...a) => { const e = a[0] && typeof a[0] === 'object' && 'message' in a[0] ? a[0] : { level: a[1], message: a[2] }; if (e.level === 'error' || e.level === 3) pageErrors.push(String(e.message).slice(0, 200)); });
     await win.loadFile(path.join(SRC, 'index.html'));
     const js = (code) => win.webContents.executeJavaScript(code);
     const shot = async (name) => fs.writeFileSync(path.join(out, `${name}.png`), (await win.webContents.capturePage()).toPNG());
@@ -80,7 +79,7 @@ app.whenReady().then(async () => {
     const tabs = await js("[...document.querySelectorAll('.ctab')].map((e) => e.textContent)");
     t.check('4 tabs (본캐 / 부캐 / 부캐2 / 부캐3), no numbers on them', tabs.join() === '본캐,부캐,부캐2,부캐3', JSON.stringify(tabs));
     let names = await rowsText();
-    t.check('rows in the list order; 안 함 hidden; 관심 shown', names[0] === '일일 미션 보상' && names[1] === '은동전 모두 쓰기' && !names.includes('검은 구멍')
+    t.check('rows in the list order; 안 함 hidden; 관심 shown', names[0] === '일일 미션 보상' && names[1] === '은동전 모두 쓰기' && !names.includes('검은 구멍 (일일)')
       && names.includes('아르바이트·사이드 퀘스트'), JSON.stringify(names));
     t.check('수행형: a box; 수량형: − and n/N', await js(`!!${rowOf('일일 미션 보상')}.querySelector('.box') && ${rowOf('던전')}.querySelector('.cnt').textContent === '2/3'
       && !!${rowOf('던전')}.querySelector('[data-minus]')`));
@@ -126,77 +125,16 @@ app.whenReady().then(async () => {
     await js("document.querySelector('.gbtn[data-g=all]').click()");
     await settle();
 
-    // ----------------------------------------------------------- 편집 모드
+    // ------------------------------------------------------------ to 숙제 편집
+    t.check('no edit mode in the overlay: no selection bar, no catalog', await js("!document.getElementById('editbar') && !document.getElementById('cats')"));
     await js("document.getElementById('edit').click()");
     await settle();
-    t.check('✎ -> 편집 모드 (asked of main); the bar and the catalog show; 안 함 rows too', last('edit') === true && await js("document.body.classList.contains('editing')")
-      && (await rowsText()).includes('검은 구멍'));
-    const click = (name, mods = {}) => js(`${rowOf(name)}.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: ${!!mods.ctrl}, shiftKey: ${!!mods.shift} }))`);
-    await click('던전');
-    await click('연금술', { shift: true });
-    let s = await js('window.__hh.sel()');
-    t.check('click + Shift-click: a range', s.length === 3 && s[0] === P['던전'] && s[1] === P['검은 구멍'] && s[2] === P['연금술'], JSON.stringify(s.length));
-    await click('레이드', { ctrl: true });
-    s = await js('window.__hh.sel()');
-    t.check('Ctrl-click: one more', s.length === 4 && s.includes(P['레이드']));
-    await settle();
-    await shot('edit-selected');
-    t.check('the bar: n개 선택', await js("document.getElementById('selc').textContent") === '4개 선택');
-    // the shown rows only (일일)
-    await js("document.querySelector('.gbtn[data-g=daily]').click()");
-    await settle();
-    await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true }))");
-    s = await js('window.__hh.sel()');
-    const shownDaily = (await rowsText()).length;
-    t.check('Ctrl+A with 일일 on: the shown rows only', s.length === shownDaily && !s.includes(P['레이드']), `${s.length} / ${shownDaily}`);
-    await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }))");
-    const clip = await js('window.__hh.clip()');
-    t.check('Ctrl+C: their tasks and levels, in order (in the page only)', clip.length === shownDaily && clip.every((e) => e.id && e.level));
-    // to 부캐3 (empty) and 부캐2 (has them all)
-    await js("document.querySelectorAll('.ctab')[3].click()");
-    await settle();
-    await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true }))");
-    await settle();
-    t.check('Ctrl+V on an empty character: all added, the levels too', store.rows(chars[3]).length === shownDaily
-      && store.rows(chars[3]).find((r) => r.id === P['검은 구멍']).level === 'skip' && last('do').op === 'paste');
-    await shot('pasted');
-    await js("document.querySelectorAll('.ctab')[2].click()");
-    await settle();
-    const before = store.rows(chars[2]).length;
-    await js("document.getElementById('b-paste').click()");
-    await settle();
-    t.check('붙여넣기 where they are already: skipped, nothing doubled', store.rows(chars[2]).length === before + 1);    // (은동전 only new)
-    // Delete
-    await click('은동전 모두 쓰기');
-    await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))");
-    await settle();
-    t.check('Delete: out of the list', !store.rows(chars[2]).some((r) => r.id === coin));
-    // a drag of two, with 일일 on: by the shown index -> the right place in the whole list
-    await js(`window.__drag('rows', [${JSON.stringify(P['연금술'])}, ${JSON.stringify(P['검은 구멍'])}], 0)`);
-    await settle();
-    const ids2 = store.rows(chars[2]).map((r) => r.id);
-    t.check('several dragged to the top of the shown ones (일일 on): before the first 일일 row, in their order',
-      ids2.indexOf(P['검은 구멍']) === 0 && ids2.indexOf(P['연금술']) === 1, JSON.stringify(ids2.slice(0, 3).map((id) => store.task(id).name)));
-    // a catalog task dropped in at the end
-    await js(`window.__drag('task', [${JSON.stringify(P['얼음 협곡'])}], 99)`);
-    await settle();
-    t.check('a catalog task dropped in (주간 one, 일일 shown -> after the last shown row)', store.rows(chars[2]).some((r) => r.id === P['얼음 협곡']));
-    await js("document.querySelector('.gbtn[data-g=all]').click()");
-    await settle();
-
-    // ------------------------------------------------------------ rename
+    t.check('✎ -> 숙제 편집 asked of main', last('edit') === true);
     await js("document.querySelectorAll('.ctab')[2].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))");
     await settle();
-    t.check('double-click a tab: an input there', await js("!!document.querySelectorAll('.ctab')[2].querySelector('input')"));
-    await shot('rename');
-    await js("(() => { const i = document.querySelector('.ctab input'); i.value = '   '; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()");
-    await settle();
-    t.check('an empty name: not taken', store.view().chars[2].name === '부캐2');
-    await js("document.querySelectorAll('.ctab')[2].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))");
-    await settle();
-    await js("(() => { const i = document.querySelector('.ctab input'); i.value = '창고 캐릭터'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); })()");
-    await settle();
-    t.check('a new name: taken', store.view().chars[2].name === '창고 캐릭터');
+    t.check('a double-click on a tab -> 숙제 편집 with that tab to rename', JSON.stringify(last('edit')) === JSON.stringify({ rename: chars[2] }));
+    await js(`${rowOf('던전')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))`);
+    t.check('right-click a row -> its menu, that row only', JSON.stringify(last('row-menu')) === JSON.stringify({ char: chars[0], ids: [P['던전']] }));
 
     // ------------------------------------------------------------ a tab dragged
     const tabDrag = (from, toSlot, opts = {}) => js(`(() => {
@@ -224,55 +162,37 @@ app.whenReady().then(async () => {
     t.check('...let go off the tab row: nothing moves', order() === was, order());
     await tabDrag(0, 3);
     await settle();
-    t.check('본캐 dragged before the 4th tab: third now; its list goes with it (by id)', order() === '부캐,창고 캐릭터,본캐,부캐3'
+    t.check('본캐 dragged before the 4th tab: third now; its list goes with it (by id)', order() === '부캐,부캐2,본캐,부캐3'
       && store.rows(chars[0]).some((r) => r.id === coin), order());
     await shot('tab-dragged');
     await js(`window.__tabDrop(${JSON.stringify(chars[0])}, 0)`);
     await settle();
     t.check('...and back to the front', order() === was, order());
 
-    // ------------------------------------------------------------- form
-    await js("document.getElementById('b-new').click()");
-    await settle();
-    await js(`(() => {
-      const f = document.getElementById('form');
-      const name = f.querySelector('input[name=name]'); name.value = '납품 3회'; name.dispatchEvent(new Event('input'));
-      f.querySelector('select[name=type]').value = 'weekly'; f.querySelector('select[name=type]').dispatchEvent(new Event('change'));
-    })()`);
-    await js("document.querySelector('#form [data-kind=count]').click()");
-    await js(`(() => { const g = document.querySelector('#form input[name=goal]'); g.value = '3'; g.dispatchEvent(new Event('input')); })()`);
-    await js("document.querySelector('#form [data-icon=storage]').click()");
-    await js("document.querySelector('#form [data-color=teal]').click()");
-    await settle();
-    await shot('form-new');
-    await js("document.querySelector('#form [data-save]').click()");
-    await settle();
-    const made = store.catalog().find((x) => x.name === '납품 3회');
-    t.check('the form: a new 수량형 task (주간, 3), its icon and colour, put in the list', made && made.kind === 'count' && made.goal === 3 && made.type === 'weekly'
-      && made.icon === 'storage' && made.color === 'teal' && store.rows(chars[2]).some((r) => r.id === made.id) && storeLib.isCustom(made.id));
-    await js(`window.__hh.openForm(${JSON.stringify(P['레이드'])})`);
-    await settle();
-    t.check('an app task: name / type / kind locked, the look free', await js("document.querySelector('#form input[name=name]').disabled && document.querySelector('#form select').disabled && !!document.querySelector('#form [data-icon]')"));
-    await js("document.querySelector('#form [data-icon=nightmare]').click()");
-    await js("document.querySelector('#form [data-color=red]').click()");
-    await js("document.querySelector('#form [data-save]').click()");
-    await settle();
-    t.check('...saved: its look changed, its name not', store.task(P['레이드']).icon === 'nightmare' && store.task(P['레이드']).color === 'red' && store.task(P['레이드']).name === '레이드');
-    await js(`window.__hh.openForm(${JSON.stringify(P['레이드'])})`);
-    await settle();
-    await shot('form-builtin');
-    await js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
-    await settle();
-    await shot('edit-catalog');
+    // ------------------------------------------------------------- both width bars (floating over the game)
+    // (개발담당 1's fix, the same in all three apps: the window keeps its width, the content steps 8 px in from the
+    // anchored side's bar too)
+    for (const align of ['right', 'left']) {
+      feed({ type: 'window', expanded: true, align, text: 100, wside: align === 'right' ? 'left' : 'right', width: 300, defWidth: 300, valign: 'top', wboth: true });
+      feed({ type: 'room', h: 600, game: 700, max: 600, area: true });
+      feed({ type: 'bars', on: true });
+      await settle();
+      const f = await js(`(() => { const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right }; };
+        return { head: r('.head'), panel: r('#panel'), wsizer: r('#wsizer'), w2: r('#wsizer2') }; })()`);
+      const inner = [f.head, f.panel].filter((b) => b && b.r > b.l);
+      const [lo, hi] = align === 'right' ? [f.wsizer.r, f.w2.l] : [f.w2.r, f.wsizer.l];
+      t.check(`${align}: floating - the content clear of both width bars`, inner.length === 2 && inner.every((b) => b.l >= lo - 0.5 && b.r <= hi + 0.5), JSON.stringify(f));
+    }
+    await shot('both-bars');
+    feed({ type: 'window', expanded: true, align: 'right', text: 100, wside: 'left', width: 300, defWidth: 260, valign: 'top' });
+    feed({ type: 'room', h: 600, game: 700, max: 600, area: false });
+    feed({ type: 'bars', on: false });
 
     // ------------------------------------------------------------- no ids shown
     const text = await js('document.body.innerText');
     const tips = await js("JSON.stringify([...document.querySelectorAll('.tipm')].map((e) => e.tipModel || null))");
     t.check('no id on the page\'s text or in any tooltip', !UUIDISH.test(text) && !UUIDISH.test(tips));
-
-    await js("document.getElementById('b-done').click()");
-    await settle();
-    t.check('완료: out of 편집 모드', last('edit') === false && !(await js("document.body.classList.contains('editing')")));
+    t.check('no error in the page the whole time (console errors, exceptions)', pageErrors.length === 0, pageErrors.join(' | '));
     fs.rmSync(dir, { recursive: true, force: true });
   } catch (e) {
     t.fail('exception', e);

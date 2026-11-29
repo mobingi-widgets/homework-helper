@@ -1,6 +1,6 @@
 {
- "edition": 1,
- "note": "The app's own tasks. An id never changes once given (a renamed or retuned task keeps it); a task dropped from a later edition leaves its id out - places that name it show it as no longer offered. Draft 2026-11-30, not yet checked by the user.",
+ "edition": 2,
+ "note": "The app's own tasks. An id never changes once given (a renamed or retuned task keeps it); a task dropped from a later edition leaves its id out - places that name it show it as no longer offered. Edition 2 (2026-11-30, the user): 검은 구멍 split into 일일 1 (its old id) + 주간 7 (new); 불길한 소환의 결계 (was 소환결계) 주간 7; 뱅가드 브리치 주간 1 수행형.",
  "items": [
   {
    "id": "default-93c22926-b142-4877-93ea-eee12f398879",
@@ -19,11 +19,11 @@
   },
   {
    "id": "default-070aa794-e490-4108-bbe0-0d59994389c8",
-   "name": "검은 구멍",
+   "name": "검은 구멍 (일일)",
    "type": "daily",
-   "kind": "count",
-   "goal": 1,
-   "icon": "blackhole"
+   "kind": "check",
+   "icon": "blackhole",
+   "memo": "주 최대 14회 = 일일 1회×7 + 주간 7회"
   },
   {
    "id": "default-9f2d47b0-bcf2-4fb5-9c12-beea2dbcd059",
@@ -103,19 +103,27 @@
    "icon": "abyss"
   },
   {
-   "id": "default-889916b6-c39e-46d5-bfc1-f9953abf3d16",
-   "name": "소환결계",
+   "id": "default-4af18551-b759-4866-91d3-9ee89f337855",
+   "name": "검은 구멍 (주간)",
    "type": "weekly",
    "kind": "count",
-   "goal": 1,
+   "goal": 7,
+   "icon": "blackhole",
+   "memo": "주 최대 14회 = 일일 1회×7 + 주간 7회"
+  },
+  {
+   "id": "default-889916b6-c39e-46d5-bfc1-f9953abf3d16",
+   "name": "불길한 소환의 결계",
+   "type": "weekly",
+   "kind": "count",
+   "goal": 7,
    "icon": "summonbarrier"
   },
   {
    "id": "default-2a974c23-509e-4856-98bc-0fd67bbc9a2e",
    "name": "뱅가드 브리치",
    "type": "weekly",
-   "kind": "count",
-   "goal": 3,
+   "kind": "check",
    "icon": "vanguardbreach"
   },
   {

@@ -128,8 +128,7 @@ body.area.moving #root { outline: none; }
 body.area #sizer { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; }
 body.area #wsizer { display: block; position: fixed; top: 0; bottom: 0; }
 /* the second width bar, on the anchored side (user 2026-11-27): over the game while that edge is not
-   on the game window's edge (body.wboth, main.js). It lies over the content's edge - 76px at the
-   area's middle - and like the other bar takes the mouse only while shown. */
+   on the game window's edge (body.wboth, main.js), and like the other bar takes the mouse only while shown. */
 #wsizer2 { display: none; position: fixed; top: 0; bottom: 0; width: 8px; pointer-events: none; z-index: 3; }
 body.area.wboth #wsizer2 { display: block; }
 body.wbar-left #wsizer2 { right: 0; }
@@ -139,6 +138,8 @@ body.wbar-right #wsizer2 { left: 0; }
 body.wbar-left #wsizer2 .grab::after { left: 4px; }
 body.wsizing2 #wsizer2 .grab { pointer-events: auto; opacity: 1; }
 body.wsizing2 #wsizer2 .grab::after { background: var(--yellow); }
+body.area.wboth.wbar-left #root { padding-right: 8px; }
+body.area.wboth.wbar-right #root { padding-left: 8px; }
 body.up #root { flex-direction: column-reverse; }
 body.area.up #root { position: fixed; left: 0; right: 0; bottom: 0; padding: 4px 0 2px; }
 body.area.up.wbar-left #root { padding-left: 8px; }
@@ -166,9 +167,9 @@ body.app.wbar-right #root { padding-right: 8px; }        /* the width bar's stri
 body.app #wsizer { top: 23px; bottom: 15px; }
 
 /* ================================================================ 숙제도우미's own
-   Character tabs, rows (수행형 = a box, 수량형 = − n/N), the reset line, and 편집 모드: the selection bar, the
-   숙제 보관함 (catalog) and its form. Done = dimmed (not a colour); 관심 = softer; the user's colour only on the
-   row's icon and name while it is not done. */
+   Character tabs, rows (수행형 = a box, 수량형 = − n/N), the reset line - for looking and checking (editing is 숙제
+   편집, editor.css). Done = dimmed (not a colour); 관심 = softer; the user's colour only on the row's icon and name
+   while it is not done. ✎ lit while 숙제 편집 is up. */
 :root { --accent: #2f78c4; --sel: rgba(95, 180, 255, .22); --selline: rgba(95, 180, 255, .75); }
 .tabs { display: flex; gap: 3px; min-width: 0; flex: 0 1 auto; overflow: hidden; justify-content: flex-end; }
 body.left .tabs { justify-content: flex-start; }
@@ -217,74 +218,7 @@ body.up .panel { border-bottom-color: var(--accent); }
   border-top: 1px solid var(--line); margin-top: 2px; }
 .foot:empty { display: none; }
 
-/* 편집 모드: the bar, selection, the drop line, the catalog */
-.editbar { display: none; align-items: center; gap: 3px; padding: 2px 2px 3px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
-body.editing .editbar { display: flex; }
-.editbar .selc { flex: 1; min-width: 0; font-size: calc(var(--text) * 10px); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-button { font: inherit; font-size: calc(var(--text) * 10px); line-height: calc(var(--text) * 15px); color: var(--white); background: rgba(255,255,255,.12);
-  border: 1px solid rgba(255,255,255,.14); border-radius: 4px; padding: 0 5px; cursor: pointer; text-shadow: none; }
-button:hover:not(:disabled) { background: rgba(255,255,255,.24); }
-button:disabled { opacity: .4; cursor: default; }
-button.done { background: var(--yellow); color: #1b1d22; border-color: transparent; }
-body.editing .row { cursor: default; }
-.row.sel { background: var(--sel); box-shadow: inset 2px 0 0 var(--selline); }
-.row.sel:hover { background: rgba(95, 180, 255, .30); }
-.row.drop-before::before, .row.drop-after::after, #list.drop-end::after {
-  content: ''; position: absolute; left: 2px; right: 2px; height: 2px; background: var(--yellow); border-radius: 1px; pointer-events: none; }
-.row.drop-before::before { top: -1px; }
-.row.drop-after::after { bottom: -1px; }
-#list { position: relative; }
-#list.drop-end::after { position: relative; display: block; }
-.catalog { display: none; margin-top: 4px; border-top: 2px solid rgba(255,255,255,.18); padding-top: 3px; }
-body.editing .catalog { display: block; }
-body.editing .foot { display: none; }
-.chead { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 2px; font-size: calc(var(--text) * 10.5px); color: var(--soft); }
-.cgroup { font-size: calc(var(--text) * 9px); color: var(--dim); padding: 3px 3px 1px; }
-.citem { display: flex; align-items: center; gap: 5px; padding: 0 4px; border-radius: 4px; cursor: grab;
-  font-size: calc(var(--text) * 11px); line-height: calc(var(--text) * 17px); }
-.citem:hover { background: rgba(255,255,255,.10); }
-.citem .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c, inherit); }
-.citem .gi { --ic: var(--c, currentColor); }
-.citem .goal { flex: none; font-size: calc(var(--text) * 9.5px); opacity: .7; }
-.citem.placed { opacity: .45; }
-.citem .mine { flex: none; font-size: calc(var(--text) * 8.5px); opacity: .6; }
-.ghost { position: fixed; z-index: 20; pointer-events: none; padding: 1px 6px; border-radius: 4px; background: rgba(20, 24, 30, .92);
-  border: 1px solid var(--yellow); font-size: calc(var(--text) * 10.5px); white-space: nowrap; }
-.ghost[hidden] { display: none; }
 body.dragging, body.dragging * { cursor: grabbing !important; }
-
-/* the form (a new task / a change / an app task's look) */
-.form { margin: 2px 0 4px; padding: 4px; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; background: rgba(255,255,255,.05);
-  display: flex; flex-direction: column; gap: 3px; font-size: calc(var(--text) * 10px); }
-.form[hidden] { display: none; }
-.form .fr { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.form .fl { flex: none; width: calc(var(--text) * 30px); color: var(--soft); }
-.form input[type=text], .form input[type=number], .form input[type=date], .form select {
-  font: inherit; color: #fff; background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.2); border-radius: 3px; padding: 0 3px;
-  line-height: calc(var(--text) * 16px); min-width: 0; color-scheme: dark; }
-.form input[type=text] { flex: 1; }
-.form input[type=number] { width: calc(var(--text) * 46px); }
-.form input:disabled, .form select:disabled { opacity: .5; }
-.form .seg { display: inline-flex; }
-.form .seg button { border-radius: 0; }
-.form .seg button:first-child { border-radius: 4px 0 0 4px; }
-.form .seg button:last-child { border-radius: 0 4px 4px 0; }
-.form .seg button.on { background: var(--accent); }
-.form .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--text) * 20px), 1fr)); gap: 2px; max-height: calc(var(--text) * 92px); overflow-y: auto; }
-.form .icons span { height: calc(var(--text) * 20px); border-radius: 3px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.form .icons span:hover { background: rgba(255,255,255,.15); }
-.form .icons span.on { background: var(--sel); box-shadow: inset 0 0 0 1px var(--selline); }
-.form .icons span.none { font-size: calc(var(--text) * 9px); color: var(--soft); }
-.form .icons .gi { width: calc(var(--text) * 15px); height: calc(var(--text) * 15px); --ic: var(--c, currentColor); }
-.form .colors { display: flex; gap: 3px; flex-wrap: wrap; }
-.form .colors span { width: calc(var(--text) * 15px); height: calc(var(--text) * 15px); border-radius: 50%; cursor: pointer; background: var(--c);
-  box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
-.form .colors span.base { background: transparent; border: 1.5px solid var(--soft); }
-.form .colors span.on { box-shadow: 0 0 0 2px var(--white); }
-.form .why { color: var(--red); min-height: 0; }
-.form .btns { display: flex; justify-content: flex-end; gap: 3px; }
-.form .lockd { color: var(--dim); }
-input { user-select: text; }
 
 /* 모아보기 (모두 / 주간 / 일일) and the progress fill (user 2026-11-30): a row's background fills from the left as far as
    it is done, a group button and a character tab by the mean of their 필수 rows. Light enough to read over; the row's
@@ -305,9 +239,8 @@ input { user-select: text; }
 .row .fill { position: absolute; left: 0; top: 0; bottom: 0; z-index: -1; border-radius: 5px; width: calc(var(--p, 0) * 100%);
   background: color-mix(in srgb, var(--c, var(--fill)) 24%, transparent); }
 .row.done .fill { background: color-mix(in srgb, var(--c, var(--fill)) 40%, transparent); }
-/* (after the pictures, 11-30) the tabs give way by clipping, not "…" - more of each name stays; the icon grid takes the row */
+/* (after the pictures, 11-30) the tabs give way by clipping, not "…" - more of each name stays */
 .ctab { padding: 0 5px; text-overflow: clip; }
 .ctab.on { text-overflow: ellipsis; }
-.form .icons { flex: 1; min-width: 0; }
 /* a tab being dragged: where it goes */
 .tabdrop { position: fixed; z-index: 20; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--yellow); pointer-events: none; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }

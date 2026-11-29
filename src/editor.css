@@ -1,0 +1,93 @@
+/* 숙제 편집 (editor.html): the shared dialog card (shared/update.css), a fixed height (the lists scroll), two sides */
+:root { --accent: #2f78c4; --sel: rgba(95, 180, 255, .20); --selline: rgba(95, 180, 255, .75); --yellow: #ffd34a; --dim: #8a909c; --line: rgba(255,255,255,.10); }
+#card { height: calc(100vh - 70px); }
+#cols { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0 10px; }
+section { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: rgba(255,255,255,.025); }
+section.drop-on { border-color: var(--yellow); box-shadow: inset 0 0 0 1px var(--yellow); }
+.grow { flex: 1; }
+.hint { color: var(--dim); font-size: 11.5px; }
+button { font-size: 12px; padding: 3px 9px; border-radius: 6px; }
+button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 6px 0 0 6px; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button + button { border-left-width: 0; }
+.tools { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 6px; }
+.selc { flex: 1; min-width: 60px; font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+input[type=search], .form input, .form select { font: inherit; font-size: 12px; color: #fff; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.18);
+  border-radius: 6px; padding: 2px 6px; min-width: 0; color-scheme: dark; user-select: text; }
+input[type=search] { flex: 1; }
+
+/* characters: a strip of chips */
+.chars { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.chip { position: relative; padding: 2px 10px; border-radius: 12px; background: #262b35; border: 1px solid rgba(255,255,255,.14); cursor: pointer;
+  font-size: 12px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.chip.add { color: var(--dim); }
+.chip.drop-on { box-shadow: 0 0 0 2px var(--yellow); }
+.chip input { width: 90px; font: inherit; color: #fff; background: rgba(0,0,0,.45); border: 1px solid var(--yellow); border-radius: 4px; padding: 0 3px; outline: none; user-select: text; }
+.chipdrop { position: fixed; z-index: 20; width: 3px; margin-left: -2px; border-radius: 2px; background: var(--yellow); pointer-events: none; }
+
+/* lists */
+.list { flex: 1 1 auto; min-height: 0; overflow-y: auto; position: relative; }
+.list::-webkit-scrollbar { width: 8px; }
+.list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.25); border-radius: 4px; }
+.item { position: relative; display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 6px; cursor: grab; font-size: 12.5px; line-height: 20px; }
+.item + .item { border-top: 1px solid rgba(255,255,255,.04); }
+.item:hover { background: rgba(255,255,255,.07); }
+.item.sel { background: var(--sel); box-shadow: inset 2px 0 0 var(--selline); }
+.item .ty { flex: none; font-size: 10px; line-height: 15px; padding: 0 4px; border-radius: 3px; background: rgba(255,255,255,.10); color: #cfcabe; min-width: 18px; text-align: center; }
+.gi { flex: none; width: 15px; height: 15px; background: var(--c, currentColor); -webkit-mask: var(--icon) center / contain no-repeat; }
+.item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c, inherit); }
+.item .meta { flex: none; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.item .lvl { flex: none; font-size: 10.5px; padding: 0 5px; border-radius: 3px; background: rgba(255,255,255,.08); color: #cfcabe; }
+.item.want .nm { opacity: .75; }
+.item.skip { opacity: .5; }
+.item.gone .nm { font-style: italic; color: var(--dim); }
+.item.placed { opacity: .45; }
+.item .mine { flex: none; font-size: 10px; color: var(--dim); }
+.group { font-size: 10.5px; color: var(--dim); padding: 6px 4px 2px; }
+.empty { color: var(--dim); text-align: center; padding: 18px 8px; font-size: 12px; }
+.item.drop-before::before, .item.drop-after::after, .list.drop-end::after {
+  content: ''; position: absolute; left: 4px; right: 4px; height: 2px; background: var(--yellow); border-radius: 1px; pointer-events: none; }
+.item.drop-before::before { top: -1px; }
+.item.drop-after::after { bottom: -1px; }
+.list.drop-end::after { position: relative; display: block; }
+.dragghost { position: fixed; z-index: 30; pointer-events: none; padding: 2px 8px; border-radius: 6px; background: #181c23; border: 1px solid var(--yellow);
+  font-size: 12px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+.dragghost[hidden] { display: none; }
+body.dragging, body.dragging * { cursor: grabbing !important; }
+
+/* the form: a new task / a change / an app task's look */
+.form { margin-bottom: 8px; padding: 8px; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; background: rgba(255,255,255,.04);
+  display: flex; flex-direction: column; gap: 5px; font-size: 12px; max-height: 60%; overflow-y: auto; }
+.form[hidden] { display: none; }
+.form .fr { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.form .fl { flex: none; width: 36px; color: var(--dim); }
+.form input[type=text] { flex: 1; }
+.form input[type=number] { width: 60px; }
+.form input:disabled, .form select:disabled { opacity: .5; }
+.form .head { color: #fff; font-weight: 700; }
+.form .head.lockd { color: var(--dim); font-weight: 400; }
+.form .icons { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); gap: 2px; max-height: 104px; overflow-y: auto; }
+.form .icons span { height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.form .icons span:hover { background: rgba(255,255,255,.12); }
+.form .icons span.on { background: var(--sel); box-shadow: inset 0 0 0 1px var(--selline); }
+.form .icons span.none { font-size: 10.5px; color: var(--dim); }
+.form .icons .gi { width: 17px; height: 17px; }
+.form .colors { display: flex; gap: 4px; flex-wrap: wrap; }
+.form .colors span { width: 17px; height: 17px; border-radius: 50%; cursor: pointer; background: var(--c); box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+.form .colors span.base { background: transparent; border: 1.5px solid #cfcabe; }
+.form .colors span.on { box-shadow: 0 0 0 2px #fff; }
+.form .why { color: #ff6b5e; }
+.form .btns { display: flex; justify-content: flex-end; gap: 6px; }
+
+/* (after the pictures) buttons in the card's dark style unless marked otherwise; the form takes the right side while
+   open (the catalog comes back when it closes) - its buttons always in view */
+button { background: #262b35; color: #e7e3da; border: 1px solid rgba(255,255,255,.16); }
+button:disabled { opacity: .4; }
+.seg button:not(.on) { background: #262b35; }
+#right.forming #cats { display: none; }
+#right.forming .form { max-height: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-bottom: 0; }
+.form .btns { margin-top: auto; padding-top: 6px; }
