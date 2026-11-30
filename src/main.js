@@ -25,6 +25,11 @@ const ROOT = path.join(__dirname, '..');
 const ASSETS = path.join(ROOT, 'assets');
 const storeLib = require('./store');
 const dockLib = require('./shared/dock');
+// the left button and Esc during a drag (user 2026-12-01: a release over the game never reached the overlay) -
+// gamewin.ps1 reads them while asked ("keys on" / "keys off" on its stdin)
+const dragKeys = require('./shared/dragkeys').create({
+  send: (on) => { if (tracker.proc && tracker.proc.stdin && tracker.proc.stdin.writable) tracker.proc.stdin.write(on ? 'keys on\n' : 'keys off\n'); },
+});
 const ctxLib = require('./shared/ctxmenu');
 const consent = require('./shared/consent');
 const updater = require('./shared/updater');
@@ -501,6 +506,17 @@ function showBars(near) {
     toPage({ type: 'bars', on: false });
   }, 400);
 }
+// Esc during a drag (dock.js put it back where it was): as after a drop, nothing saved
+function afterCancel() {
+  toPage(windowState());
+  if (!appMode && win && !win.isDestroyed()) {
+    win.setIgnoreMouseEvents(true, { forward: true });
+    interactive = false;
+  }
+  place();
+  showBars(hits ? hits.isNear() : false);
+}
+
 function onDrop(r) {
   if (r.appPos) saveCfg({ appPos: r.appPos });
   else {
@@ -585,6 +601,7 @@ function startTracker() {
       try { obj = JSON.parse(line); } catch { continue; }
       lines += 1;
       if (tracker.dead) { tracker.dead = false; pushProblems(); }
+      if (obj.type === 'keys') { dragKeys.feed(obj); continue; }      // (during a drag: the button and Esc)
       game = obj;
       if (prof) prof.bump('tracker line');
       checkMode();
@@ -1186,7 +1203,7 @@ if (!app.requestSingleInstanceLock()) {
       gameRect: gameRectDip, appMode: () => appMode, valign: () => cfg.valign, dock: () => cfg.dock,
       cursor: () => screen.getCursorScreenPoint(),
       onState: (s) => toPage({ type: 'movemode', ...s }),
-      onDrop,
+      onDrop, keys: dragKeys, onCancel: afterCancel,     // (a release over the game; Esc - user 2026-12-01)
     });
     checkPeriod();
     setInterval(checkPeriod, 15 * 1000);
