@@ -196,6 +196,10 @@
     {
       "id": "townhall",
       "label": "관청"
+    },
+    {
+      "id": "deepdungeon",
+      "label": "심층 던전"
     }
   ]
 }
