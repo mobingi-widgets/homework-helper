@@ -12,7 +12,8 @@ Only when the user asks for one (workspace policy: it is a ~145 MB build).
                                   releases/latest/download/ (not in latest.json: updaters never see it)
     homework-helper-<v>-app.zip    resources\\app only (the code, KB) - what an update swaps in
     homework-helper-notice-<N>.html  the notice (이용 안내) of this version, N = its notice-version
-    latest.json                   {schema, app, version, pub_date, notes (CHANGELOG), runtime, notice, assets}
+    latest.json                   {schema, app, version, pub_date, notes (CHANGELOG), runtime, notice, assets, icon}
+                                  icon: assets/icon.png at 64x64 as a data: URL (feed_icon - mobingi-addon's list, 2026-12-01)
     *.minisig                     each of the five, signed by <workspace>/tools/release/sign.js
 --release first runs `npm test` (test/run.js) and makes nothing if a suite fails.
 Publishing them (tag v<version>) is done separately (tools/release/publish.js).
@@ -87,6 +88,24 @@ def notice_version():
     if not m:
         raise SystemExit("notice.html에 notice-version이 없음")
     return int(m.group(1))
+
+
+FEED_ICON_MAX = 8192
+
+
+def feed_icon():
+    """latest.json's "icon" (user 2026-12-01, the three apps alike - 개발담당 1's format): assets/icon.png made 64x64
+    (Pillow LANCZOS, PNG optimize) as "data:image/png;base64,..." - in the signed feed, so mobingi-addon can show it
+    for an add-on not installed yet. Over 8 KB stops the build. Older updaters read only the fields they need."""
+    import base64
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.open(os.path.join(HERE, "assets", "icon.png")).convert("RGBA").resize((64, 64), Image.LANCZOS).save(buf, "PNG", optimize=True)
+    png = buf.getvalue()
+    if len(png) > FEED_ICON_MAX:
+        raise SystemExit("피드 아이콘이 8KB를 넘음 (%d B)" % len(png))
+    return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
 
 
 def make_icon():
@@ -261,6 +280,7 @@ def main(argv):
     if release and not changelog_notes(ver):
         print("CHANGELOG.md에 %s 절이 없음 — 릴리스 노트가 비어 만들지 않음" % ver)
         return 1
+    icon = feed_icon() if release else None       # (before the build: an icon over 8 KB stops it here)
     if release:
         ok, out = run_tests()
         if not ok:
@@ -304,6 +324,7 @@ def main(argv):
         "runtime": {"electron": electron_version()},
         "notice": {"version": nver, **asset(notice)},
         "assets": {"app": asset(appzip), "full": asset(full)},
+        "icon": icon,
     }
     # the first-install zip again under a fixed name (user 2026-11-27): posts can link
     # releases/latest/download/<app>-full.zip and always hand out the newest build. Same bytes,
