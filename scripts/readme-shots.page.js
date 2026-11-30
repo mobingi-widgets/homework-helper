@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
     // ------------------------------------------------------------ the ☰ menu (the installed copy's)
     const ctx = require(path.join(SRC, 'shared', 'ctxmenu.js'));
     const uui = require(path.join(SRC, 'shared', 'update-ui')).create({
-      dir: path.join(ROOT, 'assets'), repo: 'homework-helper', app: 'homework-helper', version: '1.0.0', title: '숙제도우미',
+      dir: path.join(ROOT, 'assets'), repo: 'homework-helper', app: 'homework-helper', version: '1.1.0', title: '숙제도우미',
       userData: dir, dev: () => false, canInstall: () => false, stageRoot: () => path.join(dir, '.update'), previousDir: () => path.join(dir, '.update', 'previous'),
       installOpts: () => ({}), cfg: () => ({}), saveCfg: () => {}, near: () => null, avoid: () => [], page: () => {}, quit: () => {}, zoom: () => 1,
     });
