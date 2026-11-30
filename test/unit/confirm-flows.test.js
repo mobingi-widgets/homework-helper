@@ -28,7 +28,12 @@ const t = require('../lib/check')();
     store, NAME: '숙제도우미', fs,
     toPage: (m) => pageMsgs.push(m), say: (text) => said.push(text), pushView: () => {},
     confirmCard: () => ({ ask: async (m) => { card.asked.push(m); return card.answer; } }),
-    dialog: { showOpenDialog: async () => (picked.path ? { canceled: false, filePaths: [picked.path] } : { canceled: true, filePaths: [] }) },
+    // the file dialog is owned by a window of ours (the 편집 card or the overlay - user 2026-12-01: not a parentless one)
+    fileParent: () => 'OWNER',
+    dialog: { showOpenDialog: async (owner) => {
+      picked.owner = owner;
+      return picked.path ? { canceled: false, filePaths: [picked.path] } : { canceled: true, filePaths: [] };
+    } },
   };
   const { api } = load(path.join(SRC, 'main.js'), ['askCard', 'removeModel', 'askRemoveTask', 'importFile', 'deleteModel', 'askDeleteChar'], stand);
 
@@ -57,6 +62,7 @@ const t = require('../lib/check')();
   card.asked.length = 0;
   await api.importFile();
   t.check('가져오기: no file picked -> nothing asked, nothing changed', card.asked.length === 0 && fs.readFileSync(file, 'utf8') === before);
+  t.check('가져오기: the file dialog has an owner window', picked.owner === 'OWNER');
   picked.path = ef;
   await api.importFile();
   m = card.asked.pop();

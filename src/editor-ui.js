@@ -1,19 +1,19 @@
 // editor-ui.js - 숙제 편집, a card window (user 2026-11-30: a modal, characters left <-> tasks right, "기존 대화 카드와
 // 같게" - the parts of the 베타 받기 / 삭제 cards: shared/cardwin.js for the card and its shadow margin passing the
-// mouse, shared/update.css for the look). Wider than the overlay, a fixed height (its lists scroll), over the game a
-// little down, clear of the overlays, kept above them. It takes the keyboard while it is up (the overlay never does)
+// mouse, shared/update.css for the look). Wider than the overlay, a fixed height (its lists scroll), in the middle of
+// the game window (dialog-place.js), kept above the overlays. It takes the keyboard while it is up (the overlay never does)
 // and gives it back when closed. Its page sends what changed at once (main.js applies it, the view comes back) -
 // nothing to save, so closing is only closing.
 'use strict';
 const { BrowserWindow, ipcMain, screen } = require('electron');
 const path = require('path');
 const cardwin = require('./shared/cardwin');
-const { clearOf } = require('./shared/dock');
+const { center } = require('./dialog-place');
 
 const W = 700;
 const H = 560;
 
-// create({ zoom, near, avoid, title, onAct(action, arg) (the page's asks), onClose() })
+// create({ zoom, near, title, onAct(action, arg) (the page's asks), onClose() })
 function create(o) {
   let win = null;
   let through = null;
@@ -31,9 +31,8 @@ function create(o) {
     if (!win || win.isDestroyed()) return;
     const { z, g, a, w, h } = size();
     if (Math.abs(win.webContents.getZoomFactor() - z) > 0.001) win.webContents.setZoomFactor(z);
-    const want = { x: Math.round(Math.max(a.x + 10, Math.min(g.x + (g.width - w) / 2, a.x + a.width - w - 10))),
-      y: Math.round(Math.max(a.y + 10, Math.min(g.y + Math.max(10, (g.height - h) / 4), a.y + a.height - h - 10))), width: w, height: h };
-    win.setBounds(cardwin.toWindow(clearOf(want, o.avoid ? o.avoid() : [], a), z));
+    // the middle of the game window, or of the primary monitor without one (dialog-place.js - user 2026-12-01)
+    win.setBounds(cardwin.toWindow(center({ width: w, height: h }, g, a), z));
   }
   ipcMain.on('editor-ui', (e, action, arg) => {
     if (!win || win.isDestroyed() || e.sender !== win.webContents) return;

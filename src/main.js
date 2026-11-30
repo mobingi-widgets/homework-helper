@@ -25,6 +25,7 @@ const ROOT = path.join(__dirname, '..');
 const ASSETS = path.join(ROOT, 'assets');
 const storeLib = require('./store');
 const dockLib = require('./shared/dock');
+const cardwin = require('./shared/cardwin');
 // the game back in front after a drag (the catcher took the focus) - gamewin.ps1 "front"
 const refocus = require('./shared/dragkeys').refocus({
   front: () => game && game.front === 'game',
@@ -72,7 +73,7 @@ function makeUpdateUi() {
     installOpts: () => ({ appDir: path.join(process.resourcesPath, 'app'), keep: [], launch: process.execPath, launchCwd: path.dirname(process.execPath),
       // hidden for want of a game: the restart stays hidden too (a quiet start)
       launchArgs: autoHidden() ? autostartLib.FLAG : '' }),
-    cfg: () => cfg, saveCfg, near: () => gameRectDip(), avoid: overlayRects,
+    cfg: () => cfg, saveCfg, near: () => dialogNear(), avoid: overlayRects,
     page: (m) => { if (m.type !== 'update-toast' || !notify(m)) toPage(m); },
     quit: () => app.quit(),
     zoom: () => baseZoom,
@@ -252,7 +253,7 @@ function logLine(level, src, msg, detail) {
   try { return appLog().log(level, src, msg, detail); } catch { return null; }
 }
 function logCard(id) {
-  if (!logUi) logUi = applogUiLib.create({ log: appLog(), title: NAME, zoom: () => baseZoom, near: () => gameRectDip(), avoid: overlayRects });
+  if (!logUi) logUi = applogUiLib.create({ log: appLog(), title: NAME, zoom: () => baseZoom, near: () => dialogNear(), avoid: overlayRects });
   logUi.open(id);
 }
 
@@ -337,6 +338,20 @@ function gameRectDip() {
   const [x, y, w, h] = lastRect;
   return screen.screenToDipRect(null, { x, y, width: w, height: h });
 }
+// where a dialog opens (dialog-place.js, user 2026-12-01): the game window as it is now - not the last place of a
+// minimized one (that stays for the overlay's own placing) - else null = the middle of the primary monitor
+function dialogNear() {
+  if (!game.found || game.minimized || !game.rect || game.rect[2] <= 0 || game.rect[3] <= 0) return null;
+  const [x, y, w, h] = game.rect;
+  return screen.screenToDipRect(null, { x, y, width: w, height: h });
+}
+// a dialog opened from the 숙제 편집 card goes over that card (P3)
+function editorCard() {
+  const ew = editorUi && editorUi.isOpen() && editorUi.window();
+  return ew ? cardwin.toCard(ew.getBounds(), ew.webContents.getZoomFactor()) : null;
+}
+// the owner of a Windows file dialog: the 편집 card when it is up, else the overlay
+const fileParent = () => (editorUi && editorUi.isOpen() && editorUi.window()) || win;
 function setRoom(r) {
   const key = JSON.stringify(r);
   if (key === room) return;
@@ -561,7 +576,7 @@ let editorUi = null;
 function editor() {
   if (!editorUi) {
     editorUi = require('./editor-ui').create({
-      zoom: () => baseZoom, near: () => gameRectDip(), avoid: overlayRects, title: NAME,
+      zoom: () => baseZoom, near: () => dialogNear(), title: NAME,
       onAct: editorAct,
       onClose: () => { editing = false; pushView(); },
     });
@@ -723,7 +738,7 @@ function menuAct(id, opt) {
       toPage(windowState());
       return true;
     case 'opacity': setOpacity(Number(opt)); return true;
-    case 'notice': consent.ask({ dir: __dirname, iconDir: ASSETS, title: NOTICE_TITLE, mode: 'view', zoom: baseZoom, avoid: overlayRects, near: gameRectDip }); return false;
+    case 'notice': consent.ask({ dir: __dirname, iconDir: ASSETS, title: NOTICE_TITLE, mode: 'view', zoom: baseZoom, avoid: overlayRects, near: dialogNear }); return false;
     case 'export': exportFile(); return false;
     case 'import': importFile(); return false;
     case 'applog': logCard(); return false;
@@ -904,7 +919,7 @@ function fakeCli(file) {
 let confirmUi = null;
 function confirmCard() {
   if (!confirmUi) {
-    confirmUi = require('./confirm-ui').create({ zoom: () => baseZoom, near: () => gameRectDip(), avoid: overlayRects, title: NAME,
+    confirmUi = require('./confirm-ui').create({ zoom: () => baseZoom, near: () => editorCard() || dialogNear(), title: NAME,
       onClose: () => { toPage({ type: 'menu', open: false }); if (editorUi && editorUi.window()) editorUi.window().focus(); } });
   }
   return confirmUi;
@@ -976,7 +991,7 @@ async function askCard(m) {
 // ------------------------------------------------------- 내보내기 / 가져오기
 async function exportFile() {
   const stamp = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-  const r = await dialog.showSaveDialog({ title: `${NAME} 내보내기`, defaultPath: `숙제도우미-${stamp}.json`, filters: [{ name: 'JSON', extensions: ['json'] }] });
+  const r = await dialog.showSaveDialog(fileParent(), { title: `${NAME} 내보내기`, defaultPath: `숙제도우미-${stamp}.json`, filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (r.canceled || !r.filePath) return;
   try {
     fs.writeFileSync(r.filePath, JSON.stringify(store.exportData(), null, 1));
@@ -990,7 +1005,7 @@ async function exportFile() {
 // 가져오기: the file first, then the confirm card says what it replaces with what (the current data is kept as
 // homework.json.before-import.bak - store.importData)
 async function importFile() {
-  const r = await dialog.showOpenDialog({ title: `${NAME} 가져오기`, properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+  const r = await dialog.showOpenDialog(fileParent(), { title: `${NAME} 가져오기`, properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (r.canceled || !r.filePaths[0]) return;
   let raw;
   try { raw = JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')); } catch { say('JSON 파일이 아닙니다', 'warn'); return; }
@@ -1160,7 +1175,7 @@ if (!app.requestSingleInstanceLock()) {
       // version kept aside (an update), offer going back instead of quitting
       const guard = app.isPackaged && !DEV && uui.hasPrevious();
       const onShown = () => { if (!DEV) updater.markHealthy(path.join(app.getPath('userData'), 'update-ok.json'), app.getVersion()); };
-      const answer = await consent.ask({ dir: __dirname, iconDir: ASSETS, title: NOTICE_TITLE, mode: guard ? 'guard' : 'ask', onShown, zoom: cfg.scale / 100, seen: cfg.notice || 0 });
+      const answer = await consent.ask({ dir: __dirname, iconDir: ASSETS, title: NOTICE_TITLE, mode: guard ? 'guard' : 'ask', onShown, zoom: cfg.scale / 100, seen: cfg.notice || 0, near: dialogNear });
       if (answer === 'rollback') { uui.rollback(); return; }
       if (answer !== true) { app.quit(); return; }
       saveCfg({ notice: noticeV, noticeAt: new Date().toISOString() });

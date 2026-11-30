@@ -2,18 +2,18 @@
 // 모달 창 vibe" - so the same parts as the 베타 받기 card: shared/cardwin.js (the card + room for its shadow, the shadow
 // passing the mouse), shared/cardsize.js, shared/update.css). App code, not shared: the other overlays have no use yet.
 //
-// ask({ title, body, yes, danger }) -> Promise<boolean>: over the game a third down, clear of the overlays, above
-// them; it takes the keyboard (Esc = 취소 - it was opened by a click on our own overlay, in 편집 모드). One at a time:
+// ask({ title, body, yes, danger }) -> Promise<boolean>: in the middle of o.near() (the parent dialog or the game), above
+// the overlays; it takes the keyboard (Esc = 취소 - it was opened by a click on our own overlay, in 편집 모드). One at a time:
 // a second ask answers the first 취소. Closed any other way = 취소.
 'use strict';
 const { BrowserWindow, ipcMain, screen } = require('electron');
 const path = require('path');
 const cardwin = require('./shared/cardwin');
-const { clearOf } = require('./shared/dock');
+const { center, areaFor } = require('./dialog-place');
 
 const W = 340;
 
-// create({ zoom: () => number, near: () => game rect | null, avoid: () => rects, title: app name, onClose? })
+// create({ zoom: () => number, near: () => the parent dialog / game rect | null, title: app name, onClose? })
 function create(o) {
   let win = null;
   let through = null;
@@ -24,13 +24,10 @@ function create(o) {
     if (!win || win.isDestroyed()) return;
     const z = o.zoom();
     if (Math.abs(win.webContents.getZoomFactor() - z) > 0.001) win.webContents.setZoomFactor(z);
-    const g = o.near() || screen.getPrimaryDisplay().workArea;
-    const a = screen.getDisplayMatching(g).workArea;
-    const w = Math.min(Math.round(W * z), a.width - 20);
-    const hh = Math.min(Math.round(h * z), a.height - 20);
-    const want = { x: Math.round(Math.max(a.x + 10, Math.min(g.x + (g.width - w) / 2, a.x + a.width - w - 10))),
-      y: Math.round(Math.max(a.y + 10, Math.min(g.y + Math.max(10, (g.height - hh) / 3), a.y + a.height - hh - 10))), width: w, height: hh };
-    win.setBounds(cardwin.toWindow(clearOf(want, o.avoid ? o.avoid() : [], a), z));
+    // the middle of the parent dialog / the game window / the primary monitor (o.near - dialog-place.js, user 2026-12-01)
+    const g = o.near();
+    const a = areaFor(g, screen);
+    win.setBounds(cardwin.toWindow(center({ width: W * z, height: h * z }, g, a), z));
   }
   function answer(yes) {
     const p = pending;
