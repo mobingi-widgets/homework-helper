@@ -22,7 +22,8 @@ const linksLib = require(path.join(SRC, 'charlinks.js'));
     const { identityOf } = syncLib;
     t.check('an answer: Title + RealmName as strings', JSON.stringify(identityOf({ Title: '용감한', RealmName: '데이안', Level: 50 })) === '{"title":"용감한","realm":"데이안"}');
     t.check('...or as { DisplayName, Value } objects', identityOf({ Title: { DisplayName: '칭호', Value: '용감한' }, RealmName: { DisplayName: '서버', Value: '데이안' } }).title === '용감한');
-    t.check('...no title worn -> null (a character without one: no tab for it)', identityOf({ Title: '', RealmName: '데이안' }) === null);
+    t.check('...no title worn ("" or null) -> null (a character without one: no tab for it)', identityOf({ Title: '', RealmName: '데이안' }) === null
+      && identityOf({ Title: null, RealmName: '데이안' }) === null && identityOf({ Title: null, RealmName: null }) === null);
     const st = (b) => { try { identityOf(b); return 'ok'; } catch (e) { return e.status; } };
     t.check('...blocked (the game\'s hourly AI check) / an error / no fields -> not an answer', st({ error: 'blocked', kind: 'continuous_run_limit' }) === 'blocked' && st({ error: 'x' }) === 'bad' && st({ Level: 1 }) === 'bad' && st(null) === 'bad');
 
