@@ -1,5 +1,6 @@
 # installed by npm install / the .bat on first run
 node_modules/
+node_modules
 
 # caches
 __pycache__/

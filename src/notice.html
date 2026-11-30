@@ -45,7 +45,7 @@
     </div>
     <div>
       <dt>외부 연결</dt>
-      <dd><b>없습니다.</b> 이 판은 업데이트 확인도 하지 않습니다. 사용 통계나 추적 데이터를 보내지 않습니다.</dd>
+      <dd>새 버전을 GitHub에서 확인합니다. 그 밖의 접속은 없고, 사용 통계나 추적 데이터를 보내지 않습니다.</dd>
     </div>
   </dl>
 
@@ -68,7 +68,13 @@
     <li><code>%APPDATA%\homework-helper\</code>에 화면 설정과 안내 판·동의 시각을 저장합니다.</li>
     <li>앱 로그 — 오류의 자세한 내용을 <code>%APPDATA%\homework-helper\logs\</code>에 하루 한 파일로 남기고, 30일이 지나면 지웁니다. 캐릭터 이름과 숙제 이름은 넣지 않습니다. ☰ → <b>앱 로그 보기</b>에서 볼 수 있습니다.</li>
     <li>☰ → <b>부팅 시 자동 실행</b>을 켰을 때만 현재 사용자의 Windows 시작 항목 하나(<code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>의 <code>mobingi-homework-helper</code>)를 만듭니다. 처음엔 꺼져 있습니다.</li>
+    <li><code>%APPDATA%\homework-helper\update.log</code> — 업데이트 기록.</li>
     <li>☰ → <b>내보내기</b> 파일은 사용자가 고른 곳에 저장합니다.</li>
+  </ul>
+
+  <h2>접속과 업데이트</h2>
+  <ul>
+    <li>앱을 켤 때와 6시간마다 <code>github.com</code>에서 새 버전을 확인합니다. 사용자가 업데이트를 누르면 <code>release-assets.githubusercontent.com</code> 등 GitHub의 다운로드 서버에서 설치 파일을 받고, 공개키로 서명을 확인한 뒤 설치합니다.</li>
   </ul>
 
   <h2>다시 보기와 삭제</h2>

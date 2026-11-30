@@ -57,6 +57,25 @@ t.check('every page title of this app (none of the other overlays\' names)', for
 const mainSrc = fs.readFileSync(path.join(SRC, 'main.js'), 'utf8');
 t.check('main.js window titles: this app\'s NAME', !/title: '[^']*(망호|스캐너)/.test(mainSrc));
 
+// ---------------------------------------------------------------- menu pictures exist (12-01: 내보내기 · 가져오기 asked
+// for 'save' / 'open', which the shared menu has not - two empty buttons in the ☰ bar)
+const menuJs = fs.readFileSync(path.join(SHARED, 'menu.js'), 'utf8');
+const known = new Set([...menuJs.matchAll(/^\s{2}([a-z]+): '/gm)].map((m) => m[1]));
+const asked = [...new Set([...mainSrc.matchAll(/\bicon: '([a-z]+)'/g)].map((m) => m[1]))];
+const noPicture = asked.filter((i) => !known.has(i));
+t.check('every ☰ picture main.js asks for is in shared/menu.js', known.size > 5 && noPicture.length === 0, `missing: ${noPicture.join()} · known: ${[...known].join()}`);
+
+// ---------------------------------------------------------------- the installed copy's data folder
+// The release exe must keep the data the source copy has been writing (1.0.0, user 2026-12-01): Electron names the
+// settings folder (%APPDATA%\<name>) after package.json's productName, else its name - so: name homework-helper, no
+// productName, and main.js moves it only for tests (HH_USER_DATA), never by app.setName.
+const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+t.check('the data folder stays %APPDATA%\\homework-helper: package.json name homework-helper, no productName', pkgJson.name === 'homework-helper' && !('productName' in pkgJson));
+const setPaths = mainSrc.match(/app\.setPath\('userData'[^\n]*/g) || [];
+t.check('...main.js moves userData only under HH_USER_DATA, never renames the app', !/app\.setName\(/.test(mainSrc)
+  && setPaths.length === 1 && /process\.env\.HH_USER_DATA/.test(setPaths[0]), JSON.stringify(setPaths));
+t.check('...the build keeps that name (build_exe.js name: homework-helper, the exe renamed only after)', /name: 'homework-helper'/.test(fs.readFileSync(path.join(ROOT, 'scripts', 'build_exe.js'), 'utf8')));
+
 // ---------------------------------------------------------------- scripts
 for (const f of ['gamewin.ps1']) {
   const b = fs.readFileSync(path.join(SRC, f));

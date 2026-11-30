@@ -27,6 +27,7 @@ const storeLib = require('./store');
 const dockLib = require('./shared/dock');
 const ctxLib = require('./shared/ctxmenu');
 const consent = require('./shared/consent');
+const updater = require('./shared/updater');
 const toastLib = require('./shared/toast-ui');
 const applogLib = require('./shared/applog');
 const applogUiLib = require('./shared/applog-ui');
@@ -41,19 +42,24 @@ const NOTICE_TITLE = `${NAME} — 이용 안내`;
 let starting = true;                   // the notice may be the only window for a while: do not quit then
 
 // ------------------------------------------------------------------- updates
-// No releases yet (0.1.0, a local repository only - user 2026-11-30): update-ui.js runs as a developer's copy
-// always - no checks, no installs, ☰ says "개발 버전입니다". When the app gets a release feed this becomes the
-// others' rule (a .git here = a developer's copy).
+// From the GitHub releases of mobingi-widgets/homework-helper (the repository's name is fixed - 1.0.0, user 2026-12-01:
+// the first public release): update-ui.js (the window, the steps) on updater.js (signed, strictly newer only), the
+// same as the other overlays. Never installs or restarts by itself (they are in the game). Installing swaps
+// resources\app of the built exe; a source run only reports.
+// A developer's copy (a git checkout or worktree - a .git here, folder or file): no updates at all, nothing written
+// to the settings it shares with the installed copy (update-ui.js) - ☰ says "개발 버전입니다".
 let uui = null;
-const DEV = true;
+const DEV = fs.existsSync(path.join(ROOT, '.git'));
 function makeUpdateUi() {
   return require('./shared/update-ui').create({
     dir: ASSETS, repo: 'homework-helper', app: 'homework-helper', version: app.getVersion(), title: NAME,
     userData: app.getPath('userData'), dev: () => DEV,
-    canInstall: () => false,
-    stageRoot: () => path.join(app.getPath('userData'), '.update'),
-    previousDir: () => path.join(app.getPath('userData'), '.update', 'previous'),
-    installOpts: () => ({}),
+    canInstall: () => app.isPackaged && !DEV,
+    stageRoot: () => path.join(process.resourcesPath, '.update'),
+    previousDir: () => path.join(process.resourcesPath, '.update', 'previous'),
+    installOpts: () => ({ appDir: path.join(process.resourcesPath, 'app'), keep: [], launch: process.execPath, launchCwd: path.dirname(process.execPath),
+      // hidden for want of a game: the restart stays hidden too (a quiet start)
+      launchArgs: autoHidden() ? autostartLib.FLAG : '' }),
     cfg: () => cfg, saveCfg, near: () => gameRectDip(), avoid: overlayRects,
     page: (m) => { if (m.type !== 'update-toast' || !notify(m)) toPage(m); },
     quit: () => app.quit(),
@@ -602,6 +608,9 @@ function menuItems() {
     type: 'segment', id: 'leftonly', label: '보기', tip: '남은 것만: 끝낸 숙제와 \'안 함\'을 숨깁니다',
     options: [['all', '전부'], ['left', '남은 것만']].map(([id, label]) => ({ id, label, on: !!cfg.leftOnly === (id === 'left') })),
   });
+  // (as words: the shared menu has no save / open picture - as bar icons they showed as empty buttons, 12-01)
+  items.push({ type: 'item', id: 'export', label: '내보내기…', tip: '숙제·캐릭터·기록을 JSON 파일로' });
+  items.push({ type: 'item', id: 'import', label: '가져오기…', tip: '내보낸 JSON 파일로 바꿉니다 — 바꾸기 전에 한 번 더 묻습니다' });
   if (appMode) items.push({ type: 'item', id: 'minimize', label: '창 최소화' });
   items.push({ type: 'sep' });
   items.push({
@@ -633,8 +642,6 @@ function menuItems() {
       { id: 'notice', icon: 'info', label: '이용 안내 보기' },
       { id: 'reset-pos', icon: 'locate', label: '위치 초기화', tip: '위치 초기화 · 옮기려면 ☰를 끕니다' },
       ...(autostart ? [autostart.button()] : []),
-      { id: 'export', icon: 'save', label: '내보내기', tip: '숙제·캐릭터·기록을 JSON 파일로' },
-      { id: 'import', icon: 'open', label: '가져오기', tip: '내보낸 JSON 파일로 바꿉니다' },
       { id: 'applog', icon: 'log', label: '앱 로그 보기' },
       ...(toast ? toast.barButtons() : []),
     ],
@@ -886,6 +893,8 @@ function createWindow() {
     pushProblems();
     pushView();
     if (uui) uui.pageState();
+    // an update waits for this, else it rolls back (a developer's copy takes none: it leaves the file alone)
+    if (!DEV) updater.markHealthy(path.join(app.getPath('userData'), 'update-ok.json'), app.getVersion());
     place();
   });
 }
@@ -986,10 +995,17 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     cfg = loadCfg();
     uui = makeUpdateUi();
+    if (process.env.UPDATE_DEMO) { await uui.demo(process.env.UPDATE_DEMO); app.quit(); return; }
+    if (process.env.MOBINGI_UPDATE_SELFTEST) { await uui.selfTest(process.env.MOBINGI_UPDATE_SELFTEST); return; }
     logLine('info', NAME, `시작 · ${app.getVersion()}`);
     const noticeV = consent.noticeVersion(__dirname);
     if (!FAKE_GAME && (cfg.notice || 0) < noticeV) {
-      const answer = await consent.ask({ dir: __dirname, iconDir: ASSETS, title: NOTICE_TITLE, mode: 'ask', zoom: cfg.scale / 100, seen: cfg.notice || 0 });
+      // first run, or this version's notice is newer than the agreed one: ask before anything starts; with the old
+      // version kept aside (an update), offer going back instead of quitting
+      const guard = app.isPackaged && !DEV && uui.hasPrevious();
+      const onShown = () => { if (!DEV) updater.markHealthy(path.join(app.getPath('userData'), 'update-ok.json'), app.getVersion()); };
+      const answer = await consent.ask({ dir: __dirname, iconDir: ASSETS, title: NOTICE_TITLE, mode: guard ? 'guard' : 'ask', onShown, zoom: cfg.scale / 100, seen: cfg.notice || 0 });
+      if (answer === 'rollback') { uui.rollback(); return; }
       if (answer !== true) { app.quit(); return; }
       saveCfg({ notice: noticeV, noticeAt: new Date().toISOString() });
     }
@@ -1072,6 +1088,9 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     startTracker();
+    uui.start();
+    setTimeout(() => uui.afterStart(), 4000);      // "x.y.z로 업데이트됨" / "되돌렸습니다" once the toasts are up
+    if (app.isPackaged) setTimeout(() => updater.cleanup(path.join(process.resourcesPath, '.update'), app.getVersion()), 90 * 1000);
     setInterval(raise, 2000);
     setInterval(checkMode, 1000);
     setInterval(() => {
