@@ -6,10 +6,10 @@
 // the overlays; it takes the keyboard (Esc = 취소 - it was opened by a click on our own overlay, in 편집 모드). One at a time:
 // a second ask answers the first 취소. Closed any other way = 취소.
 'use strict';
-const { BrowserWindow, ipcMain, screen } = require('electron');
+const { BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const cardwin = require('./shared/cardwin');
-const { center, areaFor } = require('./dialog-place');
+const { center } = require('./shared/place');
 
 const W = 340;
 
@@ -24,10 +24,8 @@ function create(o) {
     if (!win || win.isDestroyed()) return;
     const z = o.zoom();
     if (Math.abs(win.webContents.getZoomFactor() - z) > 0.001) win.webContents.setZoomFactor(z);
-    // the middle of the parent dialog / the game window / the primary monitor (o.near - dialog-place.js, user 2026-12-01)
-    const g = o.near();
-    const a = areaFor(g, screen);
-    win.setBounds(cardwin.toWindow(center({ width: W * z, height: h * z }, g, a), z));
+    // the middle of the parent dialog / the game window / the primary monitor (o.near - shared/place.js, user 2026-12-01)
+    win.setBounds(cardwin.toWindow(center(W * z, h * z, o.near()), z));
   }
   function answer(yes) {
     const p = pending;

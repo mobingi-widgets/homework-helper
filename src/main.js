@@ -26,6 +26,7 @@ const ASSETS = path.join(ROOT, 'assets');
 const storeLib = require('./store');
 const dockLib = require('./shared/dock');
 const cardwin = require('./shared/cardwin');
+const placeLib = require('./shared/place');
 // the game back in front after a drag (the catcher took the focus) - gamewin.ps1 "front"
 const refocus = require('./shared/dragkeys').refocus({
   front: () => game && game.front === 'game',
@@ -73,7 +74,7 @@ function makeUpdateUi() {
     installOpts: () => ({ appDir: path.join(process.resourcesPath, 'app'), keep: [], launch: process.execPath, launchCwd: path.dirname(process.execPath),
       // hidden for want of a game: the restart stays hidden too (a quiet start)
       launchArgs: autoHidden() ? autostartLib.FLAG : '' }),
-    cfg: () => cfg, saveCfg, near: () => dialogNear(), avoid: overlayRects,
+    cfg: () => cfg, saveCfg, near: () => dialogNear(),
     page: (m) => { if (m.type !== 'update-toast' || !notify(m)) toPage(m); },
     quit: () => app.quit(),
     zoom: () => baseZoom,
@@ -253,7 +254,7 @@ function logLine(level, src, msg, detail) {
   try { return appLog().log(level, src, msg, detail); } catch { return null; }
 }
 function logCard(id) {
-  if (!logUi) logUi = applogUiLib.create({ log: appLog(), title: NAME, zoom: () => baseZoom, near: () => dialogNear(), avoid: overlayRects });
+  if (!logUi) logUi = applogUiLib.create({ log: appLog(), title: NAME, zoom: () => baseZoom, near: () => dialogNear() });
   logUi.open(id);
 }
 
@@ -338,13 +339,9 @@ function gameRectDip() {
   const [x, y, w, h] = lastRect;
   return screen.screenToDipRect(null, { x, y, width: w, height: h });
 }
-// where a dialog opens (dialog-place.js, user 2026-12-01): the game window as it is now - not the last place of a
+// where a dialog opens (shared/place.js, user 2026-12-01): the game window as it is now - not the last place of a
 // minimized one (that stays for the overlay's own placing) - else null = the middle of the primary monitor
-function dialogNear() {
-  if (!game.found || game.minimized || !game.rect || game.rect[2] <= 0 || game.rect[3] <= 0) return null;
-  const [x, y, w, h] = game.rect;
-  return screen.screenToDipRect(null, { x, y, width: w, height: h });
-}
+const dialogNear = () => placeLib.gameAnchor(game, (r) => screen.screenToDipRect(null, r));
 // a dialog opened from the 숙제 편집 card goes over that card (P3)
 function editorCard() {
   const ew = editorUi && editorUi.isOpen() && editorUi.window();
@@ -454,12 +451,6 @@ function raise() {
 }
 function raiseDialogs() {
   for (const d of [uui, consent, logUi, editorUi, confirmUi]) if (d && d.keepTop) d.keepTop();
-}
-// what a card of ours opens clear of: this program's own window (the overlays no longer avoid each other - user 2026-11-30)
-function overlayRects() {
-  const out = [];
-  if (win && !win.isDestroyed() && win.isVisible()) out.push(win.getBounds());
-  return out;
 }
 
 function place() {
@@ -738,7 +729,7 @@ function menuAct(id, opt) {
       toPage(windowState());
       return true;
     case 'opacity': setOpacity(Number(opt)); return true;
-    case 'notice': consent.ask({ dir: __dirname, iconDir: ASSETS, title: NOTICE_TITLE, mode: 'view', zoom: baseZoom, avoid: overlayRects, near: dialogNear }); return false;
+    case 'notice': consent.ask({ dir: __dirname, iconDir: ASSETS, title: NOTICE_TITLE, mode: 'view', zoom: baseZoom, near: dialogNear }); return false;
     case 'export': exportFile(); return false;
     case 'import': importFile(); return false;
     case 'applog': logCard(); return false;

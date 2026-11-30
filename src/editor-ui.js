@@ -1,14 +1,14 @@
 // editor-ui.js - 숙제 편집, a card window (user 2026-11-30: a modal, characters left <-> tasks right, "기존 대화 카드와
 // 같게" - the parts of the 베타 받기 / 삭제 cards: shared/cardwin.js for the card and its shadow margin passing the
 // mouse, shared/update.css for the look). Wider than the overlay, a fixed height (its lists scroll), in the middle of
-// the game window (dialog-place.js), kept above the overlays. It takes the keyboard while it is up (the overlay never does)
+// the game window (shared/place.js), kept above the overlays. It takes the keyboard while it is up (the overlay never does)
 // and gives it back when closed. Its page sends what changed at once (main.js applies it, the view comes back) -
 // nothing to save, so closing is only closing.
 'use strict';
 const { BrowserWindow, ipcMain, screen } = require('electron');
 const path = require('path');
 const cardwin = require('./shared/cardwin');
-const { center } = require('./dialog-place');
+const { center } = require('./shared/place');
 
 const W = 700;
 const H = 560;
@@ -29,10 +29,10 @@ function create(o) {
   }
   function place() {
     if (!win || win.isDestroyed()) return;
-    const { z, g, a, w, h } = size();
+    const { z, w, h } = size();
     if (Math.abs(win.webContents.getZoomFactor() - z) > 0.001) win.webContents.setZoomFactor(z);
-    // the middle of the game window, or of the primary monitor without one (dialog-place.js - user 2026-12-01)
-    win.setBounds(cardwin.toWindow(center({ width: w, height: h }, g, a), z));
+    // the middle of the game window, or of the primary monitor without one (shared/place.js - user 2026-12-01)
+    win.setBounds(cardwin.toWindow(center(w, h, o.near()), z));
   }
   ipcMain.on('editor-ui', (e, action, arg) => {
     if (!win || win.isDestroyed() || e.sender !== win.webContents) return;
