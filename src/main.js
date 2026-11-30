@@ -36,6 +36,8 @@ const lockLib = require('./shared/lock');
 const trayState = require('./shared/tray-state');
 const nogameLib = require('./shared/nogame');
 const autostartLib = require('./shared/autostart');
+const charsyncLib = require('./charsync');
+const charlinksLib = require('./charlinks');
 
 const NAME = '숙제도우미';
 const NOTICE_TITLE = `${NAME} — 이용 안내`;
@@ -74,7 +76,7 @@ const WIDTH_STRIP = 8;
 // v2 (the position, user 2026-12-01 - dock.js): dock (top | bottom | left | right | null = free) + m + cx; an older
 // setting (1.0.0's align + dx) is turned into it once the game window is found (place() -> dock.migrate: the same rectangle)
 const DEFAULTS = { width: 292 + WIDTH_STRIP, align: 'right', ...POS.right, valign: 'top', fyb: 0.9, show: 'always', opacity: 1, expanded: true,
-  scale: 100, text: 100, lockSmall: false, lockShort: false, leftOnly: false, group: 'all', char: null, noGame: 'hide', autostart: false, toast: toastLib.DEFAULTS, v: 2 };
+  scale: 100, text: 100, lockSmall: false, lockShort: false, leftOnly: false, group: 'all', char: null, charSync: false, noGame: 'hide', autostart: false, toast: toastLib.DEFAULTS, v: 2 };
 const NO_GAME = ['hide', 'window'];
 const GROUPS = ['all', 'weekly', 'daily'];     // 모아보기 (user 2026-11-30): 모두 / 주간 (+ 이벤트(주간)) / 일일 - every tab, kept
 const SCALE = { min: 70, max: 150, step: 10 };
@@ -122,6 +124,7 @@ function loadCfg() {
   c.leftOnly = c.leftOnly === true;
   c.lockSmall = c.lockSmall === true;
   c.lockShort = c.lockShort === true;
+  c.charSync = c.charSync === true;
   if (!GROUPS.includes(c.group)) c.group = 'all';
   c.scale = stepped(c.scale, SCALE, 100);
   c.text = stepped(c.text, TEXT, 100);
@@ -138,6 +141,7 @@ function toPage(obj) {
 
 // -------------------------------------------------------------------- the data
 let store = null;
+let links = null;               // 캐릭터 자동 전환: tab -> the game character it is linked to (charlinks.js, this PC only)
 function openStore() {
   store = storeLib.create({ file: path.join(app.getPath('userData'), 'homework.json'), presets: path.join(__dirname, 'presets.json') });
   store.load();
@@ -145,13 +149,16 @@ function openStore() {
   const m = store.migrated();
   if (m) logLine('info', '데이터', `저장 형식 v${m.from} → v${m.to}`, m.backup ? `이전 파일 보관: ${path.basename(m.backup)}` : '');
   if (store.readOnly()) logLine('warn', '데이터', store.readOnly());
+  links = charlinksLib.create({ file: path.join(app.getPath('userData'), 'charlinks.json') });
 }
 // the page's picture of everything (ids go to the page to say which row - never shown, never copied as text)
 function pushView() {
   if (!store) return;
   const v = store.view();
   if (!v.chars.some((c) => c.id === cfg.char)) saveCfg({ char: v.chars[0] ? v.chars[0].id : null });
-  const m = { type: 'view', ...v, char: cfg.char, leftOnly: !!cfg.leftOnly, group: cfg.group, editing, icons: iconList() };
+  if (links) links.prune(v.chars.map((c) => c.id));
+  const m = { type: 'view', ...v, char: cfg.char, leftOnly: !!cfg.leftOnly, group: cfg.group, editing, icons: iconList(),
+    charSync: !!cfg.charSync, links: cfg.charSync && links ? links.view() : {} };
   toPage(m);
   if (editorUi) editorUi.send(m);
 }
@@ -550,7 +557,8 @@ function setEditing(on, rename) {
   editing = true;
   if (cfg.show === 'hidden') setShow(cfg.showBefore || 'always');
   const v = store.view();
-  editor().open({ type: 'view', ...v, char: cfg.char, leftOnly: !!cfg.leftOnly, group: cfg.group, editing, icons: iconList(), rename: rename || null });
+  editor().open({ type: 'view', ...v, char: cfg.char, leftOnly: !!cfg.leftOnly, group: cfg.group, editing, icons: iconList(), rename: rename || null,
+    charSync: !!cfg.charSync, links: cfg.charSync && links ? links.view() : {} });
   if (rename) editorUi.send({ type: 'rename', char: rename });
   pushView();
 }
@@ -620,6 +628,10 @@ function menuItems() {
     type: 'segment', id: 'leftonly', label: '보기', tip: '남은 것만: 끝낸 숙제와 \'안 함\'을 숨깁니다',
     options: [['all', '전부'], ['left', '남은 것만']].map(([id, label]) => ({ id, label, on: !!cfg.leftOnly === (id === 'left') })),
   });
+  items.push({
+    type: 'segment', id: 'charsync', label: '캐릭터 자동 전환', tip: 'AI 커넥터로 칭호를 읽어, 게임에서 캐릭터를 바꾸면 연결한 탭으로 한 번 바꿉니다 · 탭 오른쪽 클릭 → 지금 접속한 캐릭터와 연결',
+    options: [['off', '끔'], ['on', '켬']].map(([id, label]) => ({ id, label, on: !!cfg.charSync === (id === 'on') })),
+  });
   // (as words: the shared menu has no save / open picture - as bar icons they showed as empty buttons, 12-01)
   items.push({ type: 'item', id: 'export', label: '내보내기…', tip: '숙제·캐릭터·기록을 JSON 파일로' });
   items.push({ type: 'item', id: 'import', label: '가져오기…', tip: '내보낸 JSON 파일로 바꿉니다 — 바꾸기 전에 한 번 더 묻습니다' });
@@ -667,6 +679,7 @@ function menuAct(id, opt) {
   switch (id) {
     case 'edit': setEditing(!editing); return false;
     case 'leftonly': saveCfg({ leftOnly: opt === 'left' }); pushView(); return true;
+    case 'charsync': setCharSync(opt === 'on'); return true;
     case 'minimize': if (win) win.minimize(); return false;
     // (dock undefined: place() makes the position from align + dx again, as for a new install)
     case 'reset-pos': saveCfg({ ...POS[cfg.align], valign: 'top', dock: undefined, m: undefined, cx: undefined }); toPage(windowState()); place(); return false;
@@ -742,6 +755,7 @@ function tabMenuItems(cid) {
     { type: 'item', id: 'left', label: '앞으로', disabled: i === 0 },
     { type: 'item', id: 'right', label: '뒤로', disabled: i === all.length - 1 },
     { type: 'item', id: 'add', label: '캐릭터 추가', disabled: all.length >= storeLib.CHAR_MAX },
+    ...linkItems(cid),
     { type: 'sep' },
     { type: 'item', id: 'delete', label: '캐릭터 삭제', disabled: all.length <= 1, tip: all.length <= 1 ? '마지막 캐릭터는 지울 수 없습니다' : '숙제 목록과 진행 기록이 같이 지워집니다 — 한 번 더 묻습니다' },
   ];
@@ -754,7 +768,108 @@ function tabMenuAct(cid, id) {
   else if (id === 'right') doOp({ op: 'char-move', char: cid, to: i + 1 });
   else if (id === 'add') { const r = doOp({ op: 'char-add' }); if (r && r.ok) setEditing(true, r.id); }
   else if (id === 'delete') askDeleteChar(cid);
+  else if (id === 'link') { const now = sync && sync.current(); if (now && links) { links.link(cid, now); pushView(); } }
+  else if (id === 'unlink') { if (links) { links.unlink(cid); pushView(); } }
   return false;
+}
+
+// ------------------------------------------------------------ 캐릭터 자동 전환 (user 2026-12-01, off unless turned on)
+// charsync.js reads the game character (get_my_info: title + server - read only) every ~15 s while on and the game
+// window is there; when what it reads changes (and once at the first read), the one tab linked to it is chosen - once:
+// a tab the user picks afterwards stays until the character changes again. Quiet when it cannot read (no toast; a log
+// line when the state changes - never the title itself: the log keeps no character names).
+const SYNC_STATUS = { ok: '읽는 중', notitle: '칭호 없음', off: '커넥터 꺼짐', noexe: 'CLI 없음', blocked: '게임이 잠시 막음', timeout: '응답 없음', bad: '응답 이상', refused: '보내지 않는 명령' };
+let sync = null;
+function startCharSync() {
+  if (sync) return;
+  sync = charsyncLib.create({
+    on: () => !!cfg.charSync && !!game.found && !!store && !!links,
+    run: process.env.HH_FAKE_CLI ? fakeCli(process.env.HH_FAKE_CLI) : undefined,
+    interval: process.env.HH_FAKE_CLI && Number(process.env.HH_SYNC_MS) ? Number(process.env.HH_SYNC_MS) : undefined,
+    onChange: (id) => {
+      const cid = links ? links.target(id, cfg.char) : null;
+      if (cid) { saveCfg({ char: cid }); pushView(); }
+    },
+    onStatus: (st, detail) => logLine(st === 'ok' || st === 'notitle' ? 'info' : 'warn', '캐릭터 자동 전환', SYNC_STATUS[st] || st, st === 'ok' || st === 'notitle' ? '' : detail),
+  });
+  sync.start();
+}
+function setCharSync(on) {
+  saveCfg({ charSync: !!on });
+  if (on && sync) { sync.reset(); sync.tick(); }     // (turned on: the next read picks the tab once)
+  pushView();
+}
+function linkItems(cid) {
+  if (!cfg.charSync || !links) return [];
+  const now = sync && sync.current();
+  const have = links.get(cid);
+  const out = [{ type: 'sep' }, {
+    type: 'item', id: 'link', label: '지금 접속한 캐릭터와 연결', disabled: !now,
+    tip: now ? `칭호 ${charlinksLib.label(now)} — 이 칭호의 캐릭터로 바꾸면 이 탭으로` : '아직 읽지 못함 — 게임의 "MM AI 에이전트 활성화"와 칭호를 확인하세요',
+  }];
+  if (have) out.push({ type: 'item', id: 'unlink', label: '연결 끊기', tip: `연결: ${charlinksLib.label(have)}` });
+  return out;
+}
+// test only (HH_SYNC_SMOKE): two tabs linked to A / B, the stand-in connector's answer changed step by step; what was
+// chosen after each step -> the file, then quit
+async function syncSmoke(out) {
+  const ms = Number(process.env.HH_SYNC_MS) || 200;
+  const wait = (n) => new Promise((r) => setTimeout(r, ms * n));
+  const say = (body) => fs.writeFileSync(process.env.HH_FAKE_CLI, JSON.stringify(body));
+  const calls = () => { try { return Number(fs.readFileSync(`${process.env.HH_FAKE_CLI}.calls`, 'utf8')) || 0; } catch { return 0; } };
+  const tabs = store.view().chars.map((c) => c.id);
+  const A = { Title: '시험 칭호 가', RealmName: '시험 서버' };
+  const B = { Title: '시험 칭호 나', RealmName: '시험 서버' };
+  const r = { tabs };
+  try {
+    say(A);
+    links.link(tabs[1], { title: A.Title, realm: A.RealmName });
+    links.link(tabs[0], { title: B.Title, realm: B.RealmName });
+    saveCfg({ char: tabs[0] });
+    await wait(5);
+    r.offCalls = calls();
+    r.menu = menuItems().some((i) => i.id === 'charsync');
+    r.tabMenuOff = tabMenuItems(tabs[0]).some((i) => i.id === 'link');
+    setCharSync(true);
+    await wait(3);
+    r.onFirst = cfg.char;
+    saveCfg({ char: tabs[0] });               // the user looks at the other tab
+    pushView();
+    const c0 = calls();
+    await wait(6);
+    r.stay = cfg.char;
+    r.stayCalls = calls() - c0;
+    say(B);
+    saveCfg({ char: tabs[1] });
+    await wait(3);
+    r.changed = cfg.char;
+    say({ exit: 5 });
+    saveCfg({ char: tabs[1] });
+    await wait(4);
+    r.closed = cfg.char;
+    const lm = tabMenuItems(tabs[0]);
+    r.tabMenuOn = lm.filter((i) => i.id === 'link' || i.id === 'unlink').map((i) => [i.id, !!i.disabled]);
+    r.tip = await win.webContents.executeJavaScript("[...document.querySelectorAll('.ctab')].map((t) => (t.tipModel.rows.find((x) => x[0] === '연결') || [])[1] || null)");
+    r.exported = JSON.stringify(store.exportData ? store.exportData() : {}).includes('시험 칭호');
+    r.linksFile = fs.existsSync(path.join(app.getPath('userData'), 'charlinks.json'));
+  } catch (e) {
+    r.error = String(e && e.stack || e);
+  }
+  fs.writeFileSync(out, JSON.stringify(r));
+  app.quit();
+}
+// tests: the connector's answer from a file (HH_FAKE_CLI) - its body as JSON, or { "exit": 5 } for a closed one; each
+// call counted in <file>.calls
+function fakeCli(file) {
+  return async (command) => {
+    if (!charsyncLib.ALLOWED.has(command)) throw Object.assign(new Error(command), { status: 'refused' });
+    let n = 0;
+    try { n = Number(fs.readFileSync(`${file}.calls`, 'utf8')) || 0; } catch { /* first */ }
+    fs.writeFileSync(`${file}.calls`, String(n + 1));
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (j.exit === 5) throw Object.assign(new Error('exit 5'), { status: 'off' });
+    return j;
+  };
 }
 // 캐릭터 삭제: a modal card (user 2026-11-30 - the other overlays' dialog card, confirm-ui.js); 취소 is the default.
 // The last tab cannot go (greyed in its menu, store.removeChar refuses too).
@@ -1023,6 +1138,7 @@ if (!app.requestSingleInstanceLock()) {
       saveCfg({ notice: noticeV, noticeAt: new Date().toISOString() });
     }
     openStore();
+    startCharSync();
     autostart = autostartLib.create({
       name: 'mobingi-homework-helper', installed: () => app.isPackaged, exe: () => process.execPath,
       want: () => cfg.autostart === true, save: (on) => saveCfg({ autostart: on }),
@@ -1077,6 +1193,8 @@ if (!app.requestSingleInstanceLock()) {
     if (FAKE_GAME) {
       game = { found: true, rect: FAKE_GAME.split(',').map(Number), minimized: false, front: 'game' };
       place();
+      // HH_SYNC_SMOKE=<file> (+ HH_FAKE_CLI, HH_SYNC_MS): 캐릭터 자동 전환 as the app runs it - test/unit/charsync-app.test.js
+      if (process.env.HH_SYNC_SMOKE) { syncSmoke(process.env.HH_SYNC_SMOKE); return; }
       // HH_SMOKE=<file>: what the start test reads back - the window, the page, the menu - then quit
       if (process.env.HH_SMOKE) {
         setTimeout(async () => {

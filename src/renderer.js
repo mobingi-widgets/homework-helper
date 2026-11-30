@@ -72,8 +72,11 @@ function drawTabs() {
     const p = c.prog ? c.prog[group] : null;
     t.style.setProperty('--p', String(p && p.pct != null ? p.pct : 0));
     t.classList.toggle('full', !!(p && p.pct === 1));
-    t.tipModel = { title: c.name, rows: [[GROUP_NAME[group], progText(p)], ['관심 남음', String(n.want)]],
-      note: '두 번 클릭: 이름 바꾸기 · 끌기: 순서 · 오른쪽 클릭: 메뉴' };
+    const rows = [[GROUP_NAME[group], progText(p)], ['관심 남음', String(n.want)]];
+    // 캐릭터 자동 전환 (on): what this tab is linked to - a title worn by two linked tabs switches neither
+    const ln = V.links && V.links[c.id];
+    if (ln) rows.push(['연결', ln.dup ? `${ln.label} (칭호가 같은 탭이 둘)` : ln.label]);
+    t.tipModel = { title: c.name, rows, note: '두 번 클릭: 이름 바꾸기 · 끌기: 순서 · 오른쪽 클릭: 메뉴' };
     box.append(t);
   }
 }

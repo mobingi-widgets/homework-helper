@@ -44,9 +44,10 @@ function drawChars() {
   const box = $('chars');
   box.replaceChildren();
   for (const c of V.chars) {
-    const ch = el('span', `chip${c.id === charId ? ' on' : ''}`);
+    const ln = V.links && V.links[c.id];
+    const ch = el('span', `chip${c.id === charId ? ' on' : ''}${ln && ln.dup ? ' dup' : ''}`);
     ch.dataset.id = c.id;
-    ch.title = `${c.name} · 숙제 ${c.rows.length}개 — 두 번 클릭: 이름 · 끌기: 순서 · 오른쪽 클릭: 메뉴`;
+    ch.title = `${c.name} · 숙제 ${c.rows.length}개${ln ? ` · 연결: ${ln.label}${ln.dup ? ' — 칭호가 같은 탭이 둘이라 자동 전환 안 함' : ''}` : ''} — 두 번 클릭: 이름 · 끌기: 순서 · 오른쪽 클릭: 메뉴`;
     if (renaming === c.id) {
       const inp = el('input');
       inp.value = c.name;
@@ -71,6 +72,8 @@ function drawChars() {
     add.title = '캐릭터 추가';
     box.append(add);
   }
+  // 캐릭터 자동 전환: two tabs linked to one title - said here only, dimmed (neither is switched to)
+  if (V.links && Object.values(V.links).some((l) => l.dup)) box.append(el('span', 'dupnote', '칭호가 같은 탭이 둘'));
 }
 function itemEl(t, sideName, extra = {}) {
   const d = el('div', 'item');
