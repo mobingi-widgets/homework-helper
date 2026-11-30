@@ -104,6 +104,40 @@ for (const f of fixtures) {
     && !st.rows(c1).some((r) => r.name === '심층 던전 (일일)'));
 }
 
+// ---------------------------------------------------------------- presets edition 4: 요일 던전 (12-01) on every old file
+for (const f of fixtures) {
+  const file = path.join(dir, `ed4-${f}`);
+  fs.copyFileSync(path.join(FIX, f), file);
+  const st = S.create({ file, presets: PRESETS, now: () => now });
+  st.load();
+  const day = st.catalog().find((x) => x.name === '요일 던전');
+  t.check(`${f} with presets edition 4: 요일 던전 offered (일간 수행형, 던전 아이콘 계열), in no one's list by itself`, day && day.type === 'daily' && day.kind === 'check'
+    && day.icon === 'daydungeon' && day.builtin && st.view().chars.every((c) => !c.rows.some((r) => r.id === day.id)));
+}
+// 검은 덩어리 정화 수량형 1 -> 수행형 (edition 4) - in use by the user on some characters: a v3 file as the installed 1.0.0
+// writes it (records k: count, g: 1), 1/1 and 0/1, today
+{
+  const LUMP = 'default-9f2d47b0-bcf2-4fb5-9c12-beea2dbcd059';
+  const file = path.join(dir, 'lump.json');
+  const raw = JSON.parse(fs.readFileSync(path.join(FIX, 'homework-v2.json'), 'utf8'));
+  raw.version = 3;
+  const [c1, c2] = raw.chars.map((c) => c.id);
+  const at = Date.parse('2026-11-30T06:00:00+09:00');      // the day the fixtures' moment is in
+  for (const [c, n] of [[c1, 1], [c2, 0]]) {
+    raw.lists[c] = [...(raw.lists[c] || []).filter((e) => e.id !== LUMP), { id: LUMP, level: 'must' }];
+    raw.progress[c] = { ...(raw.progress[c] || {}), [LUMP]: { n, at, k: 'count', g: 1 } };
+  }
+  fs.writeFileSync(file, JSON.stringify(raw));
+  const st = S.create({ file, presets: PRESETS, now: () => now });
+  st.load();
+  const r1 = st.rows(c1).find((r) => r.id === LUMP);
+  const r2 = st.rows(c2).find((r) => r.id === LUMP);
+  t.check('검은 덩어리 정화 (수량형 1 -> 수행형): 1/1 done stays done, 0/1 stays not done; a check now', r1.kind === 'check' && r1.done && !r2.done && r2.n === 0);
+  st.toggle(c2, LUMP);
+  t.check('...and it checks like any 수행형', st.count(c2, LUMP) === 1);
+}
+t.check('presets edition 4: 요일 던전 right after 던전', (() => { const it = JSON.parse(fs.readFileSync(PRESETS, 'utf8')).items.map((i) => i.name); return it.indexOf('요일 던전') === it.indexOf('던전') + 1; })());
+
 // ---------------------------------------------------------------- backups: the newest 3
 {
   const file = path.join(dir, 'many.json');

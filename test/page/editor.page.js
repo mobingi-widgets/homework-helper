@@ -173,7 +173,7 @@ app.whenReady().then(async () => {
     await js("(() => { const q = document.getElementById('q'); q.value = '던전'; q.dispatchEvent(new Event('input')); })()");
     await settle();
     const found = await js("[...document.querySelectorAll('#cats .item .nm')].map((e) => e.textContent)");
-    t.check('the name search (던전, 심층 던전 (일일), 심층 던전 (주간))', found.length === 3 && found.every((n) => /던전/.test(n)), JSON.stringify(found));
+    t.check('the name search (던전, 요일 던전, 심층 던전 (일일), 심층 던전 (주간))', found.length === 4 && found.every((n) => /던전/.test(n)), JSON.stringify(found));
     await js("(() => { const q = document.getElementById('q'); q.value = ''; q.dispatchEvent(new Event('input')); })()");
 
     // ------------------------------------------------------ the form

@@ -1,6 +1,6 @@
 {
- "edition": 3,
- "note": "The app's own tasks. An id never changes once given (a renamed or retuned task keeps it); a task dropped from a later edition leaves its id out - places that name it show it as no longer offered. Edition 2 (2026-11-30, the user): 검은 구멍 split into 일일 1 (its old id) + 주간 7 (new); 불길한 소환의 결계 (was 소환결계) 주간 7; 뱅가드 브리치 주간 1 수행형. Edition 3 (2026-11-30, the user): a first colour by kind (boss red, dungeon blue, field violet, life/requests teal, rewards gold, events pink; goals none) - a colour the user picked wins. Edition 3 also drops 얼음 협곡 and 생활 스킬 MAX (the user: not standard tasks; one plain 목표 as the base for 메모 붙여 복제, e.g. 목표 - 생활 스킬 MAX). Also edition 3: 사냥터 is daily (with 던전); 던전 and 사냥터 수행형 - spent 은동전 as far as that day goes (the user). And: 주간 납품 스크롤 구매 is 임무 스크롤 구매 (the game board: 임무 게시판). And: 심층 던전 split into (일일) (new id) and (주간) (its old id), both 수행형 (the user: 마족 공물 spent daily or saved for the week). And: 연금술 수행형 (variants by memo: 성능 주입, 보석 합성, 룬 합성 ...). And: 주간 아르바이트 (new, weekly 수행형, beside 모험가 길드 정기 의뢰).",
+ "edition": 4,
+ "note": "The app's own tasks. An id never changes once given (a renamed or retuned task keeps it); a task dropped from a later edition leaves its id out - places that name it show it as no longer offered. Edition 2 (2026-11-30, the user): 검은 구멍 split into 일일 1 (its old id) + 주간 7 (new); 불길한 소환의 결계 (was 소환결계) 주간 7; 뱅가드 브리치 주간 1 수행형. Edition 3 (2026-11-30, the user): a first colour by kind (boss red, dungeon blue, field violet, life/requests teal, rewards gold, events pink; goals none) - a colour the user picked wins. Edition 3 also drops 얼음 협곡 and 생활 스킬 MAX (the user: not standard tasks; one plain 목표 as the base for 메모 붙여 복제, e.g. 목표 - 생활 스킬 MAX). Also edition 3: 사냥터 is daily (with 던전); 던전 and 사냥터 수행형 - spent 은동전 as far as that day goes (the user). And: 주간 납품 스크롤 구매 is 임무 스크롤 구매 (the game board: 임무 게시판). And: 심층 던전 split into (일일) (new id) and (주간) (its old id), both 수행형 (the user: 마족 공물 spent daily or saved for the week). And: 연금술 수행형 (variants by memo: 성능 주입, 보석 합성, 룬 합성 ...). And: 주간 아르바이트 (new, weekly 수행형, beside 모험가 길드 정기 의뢰). Edition 4 (2026-12-01, the user): 요일 던전 (new, daily 수행형, beside 던전); 검은 덩어리 정화 수행형.",
  "items": [
   {
    "id": "default-93c22926-b142-4877-93ea-eee12f398879",
@@ -18,6 +18,14 @@
    "icon": "dungeon",
    "color": "blue",
    "memo": "은동전을 쓰는 콘텐츠 — 그날 돌 만큼 돌았으면 체크"
+  },
+  {
+   "id": "default-3c5d2532-f518-4fff-b23e-70ae37eae275",
+   "name": "요일 던전",
+   "type": "daily",
+   "kind": "check",
+   "icon": "daydungeon",
+   "color": "blue"
   },
   {
    "id": "default-7d59a2f0-8784-43f3-8bc3-e8eb634f90c8",
@@ -50,8 +58,7 @@
    "id": "default-9f2d47b0-bcf2-4fb5-9c12-beea2dbcd059",
    "name": "검은 덩어리 정화",
    "type": "daily",
-   "kind": "count",
-   "goal": 1,
+   "kind": "check",
    "color": "violet",
    "icon": "blacklump"
   },
