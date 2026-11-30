@@ -25,6 +25,11 @@ const ROOT = path.join(__dirname, '..');
 const ASSETS = path.join(ROOT, 'assets');
 const storeLib = require('./store');
 const dockLib = require('./shared/dock');
+// the game back in front after a drag (the catcher took the focus) - gamewin.ps1 "front"
+const refocus = require('./shared/dragkeys').refocus({
+  front: () => game && game.front === 'game',
+  ask: () => { if (!tracker.proc || !tracker.proc.stdin || !tracker.proc.stdin.writable) return false; tracker.proc.stdin.write('front\n'); return true; },
+});
 // the left button and Esc during a drag (user 2026-12-01: a release over the game never reached the overlay) -
 // gamewin.ps1 reads them while asked ("keys on" / "keys off" on its stdin)
 const dragKeys = require('./shared/dragkeys').create({
@@ -602,6 +607,7 @@ function startTracker() {
       lines += 1;
       if (tracker.dead) { tracker.dead = false; pushProblems(); }
       if (obj.type === 'keys') { dragKeys.feed(obj); continue; }      // (during a drag: the button and Esc)
+      if (obj.type === 'front') { refocus.done(); continue; }          // (the game put in front after a drag)
       game = obj;
       if (prof) prof.bump('tracker line');
       checkMode();
@@ -1203,7 +1209,7 @@ if (!app.requestSingleInstanceLock()) {
       gameRect: gameRectDip, appMode: () => appMode, valign: () => cfg.valign, dock: () => cfg.dock,
       cursor: () => screen.getCursorScreenPoint(),
       onState: (s) => toPage({ type: 'movemode', ...s }),
-      onDrop, keys: dragKeys, onCancel: afterCancel,     // (a release over the game; Esc - user 2026-12-01)
+      onDrop, keys: dragKeys, onCancel: afterCancel, refocus,     // (a release over the game; Esc - user 2026-12-01)
     });
     checkPeriod();
     setInterval(checkPeriod, 15 * 1000);
