@@ -71,8 +71,10 @@ const APP_AFTER_MS = 3000;       // the game window must be gone this long (load
 const REF_GAME_HEIGHT = 680;     // DIP height the CSS sizes were set for; larger game windows zoom up
 const POS = { left: { dx: 8, fy: 0.24 }, right: { dx: 88, fy: 0.37 } };
 const WIDTH_STRIP = 8;
+// v2 (the position, user 2026-12-01 - dock.js): dock (top | bottom | left | right | null = free) + m + cx; an older
+// setting (1.0.0's align + dx) is turned into it once the game window is found (place() -> dock.migrate: the same rectangle)
 const DEFAULTS = { width: 292 + WIDTH_STRIP, align: 'right', ...POS.right, valign: 'top', fyb: 0.9, show: 'always', opacity: 1, expanded: true,
-  scale: 100, text: 100, lockSmall: false, lockShort: false, leftOnly: false, group: 'all', char: null, noGame: 'hide', autostart: false, toast: toastLib.DEFAULTS, v: 1 };
+  scale: 100, text: 100, lockSmall: false, lockShort: false, leftOnly: false, group: 'all', char: null, noGame: 'hide', autostart: false, toast: toastLib.DEFAULTS, v: 2 };
 const NO_GAME = ['hide', 'window'];
 const GROUPS = ['all', 'weekly', 'daily'];     // 모아보기 (user 2026-11-30): 모두 / 주간 (+ 이벤트(주간)) / 일일 - every tab, kept
 const SCALE = { min: 70, max: 150, step: 10 };
@@ -361,7 +363,12 @@ function makeNoGame(quiet) {
 }
 
 const widthSide = () => (appMode || cfg.align === 'left' ? 'right' : 'left');
-const anchoredFree = () => !appMode && cfg.dx > dockLib.GAP + 0.5;
+// the bar on the other edge too, over the game - that edge moves with the cursor and the far one stays. Docked left /
+// right (the position, 2026-12-01): only while off the edge line - the margin changes with the width and it stops at
+// the line (then its bar goes). Hanging on its middle (top / bottom / free): always both bars - the dragged edge moves,
+// the other stays, its middle (cx) follows.
+const across = () => (appMode ? 'left' : dockLib.hpos(cfg));
+const anchoredFree = () => !appMode && (across() === 'center' || (cfg.dock === undefined ? cfg.dx : cfg.m) > dockLib.GAP + 0.5);
 function widthDrag(on, min, edge) {
   if (!dock) return;
   if (!on) { dock.widthEnd(); return; }
@@ -369,28 +376,30 @@ function widthDrag(on, min, edge) {
   let max = Math.max(DEFAULTS.width, g ? Math.floor((g.width * WIDTH_MAX_OF_GAME) / zoom) : 640);
   tipAnchor = null;
   placeTip();
-  const anchored = edge === 'anchored' && !!g && anchoredFree();
+  const hang = g ? across() : 'left';
+  const side = edge === 'anchored' && !!g && anchoredFree() ? (cfg.align === 'left' ? 'left' : 'right') : widthSide();   // the edge dragged
   const b = win.getBounds();
-  const fixed = cfg.align === 'left' ? b.x + b.width : b.x;
-  if (anchored) {
-    const space = cfg.align === 'left' ? fixed - (g.x + dockLib.GAP) : g.x + g.width - dockLib.GAP - fixed;
+  const fixed = side === 'left' ? b.x + b.width : b.x;          // the edge that stays
+  const moveM = !!g && hang === side;                            // docked there: the margin follows
+  const moveC = !!g && hang === 'center';                        // on its middle: cx follows
+  if (moveM || moveC) {
+    const space = side === 'left' ? fixed - (g.x + dockLib.GAP) : g.x + g.width - dockLib.GAP - fixed;
     max = Math.min(max, Math.floor(space / zoom));
   }
   dock.widthStart({
     base: cfg.width,
-    side: anchored ? (cfg.align === 'left' ? 'left' : 'right') : widthSide(), zoom, min: Math.max(180, Math.ceil(min || 0)), max,
+    side, zoom, min: Math.max(180, Math.ceil(min || 0)), max,
     onWidth: (w, done) => {
       cfg.width = w;
-      if (anchored) {
-        const dx = cfg.align === 'left' ? fixed - w * zoom - g.x : g.x + g.width - (fixed + w * zoom);
-        cfg.dx = Math.max(dockLib.GAP, Math.round(dx));
-      }
+      const ww = w * zoom;
+      if (moveM) cfg.m = Math.max(dockLib.GAP, Math.round(side === 'left' ? fixed - ww - g.x : g.x + g.width - (fixed + ww)));
+      if (moveC) cfg.cx = ((side === 'left' ? fixed - ww / 2 : fixed + ww / 2) - g.x) / g.width;
       place();
       toPage({ type: 'width', width: w, live: !done });
       if (done) {
-        saveCfg(anchored ? { width: w, dx: cfg.dx } : { width: w });
+        saveCfg(moveM ? { width: w, m: cfg.m } : moveC ? { width: w, cx: cfg.cx } : { width: w });
         sizing = false;
-        if (anchored) toPage(windowState());
+        if (moveM) toPage(windowState());           // on the edge line now: its bar goes
       }
     },
   });
@@ -441,6 +450,9 @@ function place() {
     y = Math.max(a.y, Math.min(b.y, a.y + a.height - Math.min(h, a.height)));
   } else if (g) {
     if (cfg.maxH === undefined) saveCfg({ maxH: Math.max(80, Math.floor((g.height * (0.91 - cfg.fy)) / zoom)) });
+    // the position (2026-12-01, cfg v2): an old setting (align + dx) becomes dock + m / cx once, the same rectangle at
+    // the user's own zoom (not the one 잠금 때 작게 shrinks)
+    if (cfg.dock === undefined) saveCfg(dockLib.migrate(cfg, g, baseZoom));
     const a = dockLib.areaRect(g, cfg, zoom);
     setRoom({ h: a.css, game: a.room, max: cfg.maxH || null, area: true });
     ({ x, y, h } = a);
@@ -485,7 +497,7 @@ function showBars(near) {
 function onDrop(r) {
   if (r.appPos) saveCfg({ appPos: r.appPos });
   else {
-    const p = { align: r.align, dx: r.dx, fy: r.fy, valign: r.valign, fyb: r.fyb };
+    const p = { dock: r.dock, m: r.m, cx: r.cx, align: r.align, dx: r.dx, fy: r.fy, valign: r.valign, fyb: r.fyb };
     if (cfg.maxH === null && r.dropped) p.maxH = Math.max(80, Math.round(r.dropped.h / zoom));
     saveCfg(p);
   }
@@ -656,7 +668,8 @@ function menuAct(id, opt) {
     case 'edit': setEditing(!editing); return false;
     case 'leftonly': saveCfg({ leftOnly: opt === 'left' }); pushView(); return true;
     case 'minimize': if (win) win.minimize(); return false;
-    case 'reset-pos': saveCfg({ ...POS[cfg.align], valign: 'top' }); toPage(windowState()); place(); return false;
+    // (dock undefined: place() makes the position from align + dx again, as for a new install)
+    case 'reset-pos': saveCfg({ ...POS[cfg.align], valign: 'top', dock: undefined, m: undefined, cx: undefined }); toPage(windowState()); place(); return false;
     case 'show': setShow(opt); return opt !== 'hidden';
     case 'nogame': if (NO_GAME.includes(opt)) { saveCfg({ noGame: opt }); if (noGame) noGame.setting(opt); } return true;
     case 'autostart': return autostart ? autostart.set(opt === 'on') : false;
@@ -1054,7 +1067,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     dock = dockLib.create({
       win, name: FAKE_GAME ? 'homework-helper-test' : 'homework-helper', title: NAME,
-      gameRect: gameRectDip, appMode: () => appMode, valign: () => cfg.valign,
+      gameRect: gameRectDip, appMode: () => appMode, valign: () => cfg.valign, dock: () => cfg.dock,
       cursor: () => screen.getCursorScreenPoint(),
       onState: (s) => toPage({ type: 'movemode', ...s }),
       onDrop,
