@@ -103,6 +103,10 @@ let tipWin = null;
 let quitting = false;
 let game = { found: false };
 const tracker = { proc: null, error: '', dead: false };
+// the 2 s raise, only where the order is wrong (user 2026-12-01: the flicker - shared/zorder.js; gamewin.ps1 "zorder")
+const zorder = require('./shared/zorder').create({
+  ask: (id, hwnds) => { if (!tracker.proc || !tracker.proc.stdin || !tracker.proc.stdin.writable) return false; tracker.proc.stdin.write(`zorder ${id} ${hwnds.join(',')}\n`); return true; },
+});
 let height = 120;
 let baseZoom = 1;
 let zoom = 1;
@@ -607,6 +611,7 @@ function startTracker() {
       lines += 1;
       if (tracker.dead) { tracker.dead = false; pushProblems(); }
       if (obj.type === 'keys') { dragKeys.feed(obj); continue; }      // (during a drag: the button and Esc)
+      if (obj.type === 'zorder') { zorder.reply(obj); continue; }       // (the windows' real order: shared/zorder.js)
       if (obj.type === 'front') { refocus.done(); continue; }          // (the game put in front after a drag)
       game = obj;
       if (prof) prof.bump('tracker line');
@@ -1245,7 +1250,7 @@ if (!app.requestSingleInstanceLock()) {
     uui.start();
     setTimeout(() => uui.afterStart(), 4000);      // "x.y.z로 업데이트됨" / "되돌렸습니다" once the toasts are up
     if (app.isPackaged) setTimeout(() => updater.cleanup(path.join(process.resourcesPath, '.update'), app.getVersion()), 90 * 1000);
-    setInterval(raise, 2000);
+    setInterval(() => zorder.arrange(raise), 2000);          // (only what is out of place moves - no flicker)
     setInterval(checkMode, 1000);
     setInterval(() => {
       if (!tipAnchor || !win || win.isDestroyed()) return;
