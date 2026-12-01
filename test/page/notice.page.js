@@ -53,14 +53,14 @@ app.whenReady().then(async () => {
   };
   try {
     const consent = require(path.join(SHARED, 'consent.js'));
-    t.check('this edition: consent.noticeVersion = 2', consent.noticeVersion(SRC) === 2);
+    t.check('this edition: consent.noticeVersion = 3', consent.noticeVersion(SRC) === 3);
     t.check('an agreement to 1 is asked again at start (main.js: cfg.notice < this edition)', /\(cfg\.notice \|\| 0\) < noticeV/.test(fs.readFileSync(path.join(SRC, 'main.js'), 'utf8')));
 
     let p = await open({ mode: 'ask' });
     let s = await p.st();
     t.check('first agreement: the whole text, no checkbox, no marks, the ask buttons', !s.box && s.marks === 0 && s.shown === s.items
       && JSON.stringify(s.buttons) === '["동의하지 않음 (종료)","동의하고 시작"]', JSON.stringify(s.buttons));
-    t.check('the footer says 2판', s.ver.includes('2판'), s.ver);
+    t.check('the footer says 3판', s.ver.includes('3판'), s.ver);
     t.check('the approved words: 캐릭터 자동 전환 section, MM AI 에이전트 활성화, "그 기능을 쓰는 것으로 봅니다", 숙제 편집 창; no 편집 모드',
       s.h2.includes('캐릭터 자동 전환 (처음엔 꺼짐)') && s.text.includes('MM AI 에이전트 활성화') && s.text.includes('그 기능을 쓰는 것으로 봅니다')
       && s.text.includes('숙제 편집 창이 열려 있을 때만') && !s.text.includes('편집 모드') && s.text.includes('charlinks.json') && s.text.includes('게임에 명령을 보내지 않'));
@@ -70,7 +70,7 @@ app.whenReady().then(async () => {
 
     p = await open({ mode: 'ask', seen: '1' });
     s = await p.st();
-    t.check('agreed to 1: 바뀜 on the 7 changed items, the checkbox', s.box && s.marks === 7, JSON.stringify([s.box, s.marks]));
+    t.check('agreed to 1: 바뀜 on the 10 changed items (2판 7 + 3판 에이전트 창구 3), the checkbox', s.box && s.marks === 10, JSON.stringify([s.box, s.marks]));
     t.check('...the same two buttons (the agreement is to all of it)', JSON.stringify(s.buttons) === '["동의하지 않음 (종료)","동의하고 시작"]');
     await p.shot('since-1.png');
     await p.w.webContents.executeJavaScript("document.querySelector('.diff-toggle input').click()");
