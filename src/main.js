@@ -835,7 +835,7 @@ function startCharSync() {
 let channel = null;
 function startAgent() {
   const agentLib = require('./shared/agent');
-  channel = agentLib.create({ app: 'homework-helper', name: NAME, version: app.getVersion(), dev: DEV,
+  channel = agentLib.create({ app: 'homework-helper', name: NAME, version: app.getVersion(), dev: DEV, dir: path.join(app.getPath('appData'), 'mobingi-agent'),
     log: (level, src, msg, detail) => logLine(level, src, msg, detail || ''), applog: appLog(),
     consent: () => (cfg.notice || 0) >= consent.noticeVersion(__dirname),
     show: () => setShow(cfg.show === 'hidden' ? (cfg.showBefore || 'always') : cfg.show), hide: () => setShow('hidden'),
