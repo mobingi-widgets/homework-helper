@@ -50,6 +50,7 @@ const nogameLib = require('./shared/nogame');
 const autostartLib = require('./shared/autostart');
 const charsyncLib = require('./charsync');
 const charlinksLib = require('./charlinks');
+const agentCommands = require('./agent-commands');
 
 const NAME = '숙제도우미';
 const NOTICE_TITLE = `${NAME} — 이용 안내`;
@@ -828,6 +829,26 @@ function startCharSync() {
   });
   sync.start();
 }
+// the AI agent channel (user 2026-12-02, docs/agent-channel-design.md): always on - 127.0.0.1 standalone, or registered
+// in the mobingi-addon host (shared/agent.js decides). Commands: agent-commands.js, every change through doOp (the
+// screen's own path) or, for the deletes the screen confirms with a card, the same store call + a redraw.
+let channel = null;
+function startAgent() {
+  const agentLib = require('./shared/agent');
+  channel = agentLib.create({ app: 'homework-helper', name: NAME, version: app.getVersion(), dev: DEV,
+    log: (level, src, msg, detail) => logLine(level, src, msg, detail || ''), applog: appLog(),
+    consent: () => (cfg.notice || 0) >= consent.noticeVersion(__dirname),
+    show: () => setShow(cfg.show === 'hidden' ? (cfg.showBefore || 'always') : cfg.show), hide: () => setShow('hidden'),
+    updates: uui,
+    commands: agentCommands.create({ fail: agentLib.fail,
+      view: () => store.view(), current: () => cfg.char, store,
+      op: (a) => doOp(a),
+      remove: (fn) => { const r = fn(); pushView(); return r; },
+      select: (id) => { saveCfg({ char: id }); pushView(); },
+      charSync: () => ({ on: !!cfg.charSync }), setCharSync }) });
+  channel.start();
+}
+
 function setCharSync(on) {
   saveCfg({ charSync: !!on });
   if (on && sync) { sync.reset(); sync.tick(); }     // (turned on: the next read picks the tab once)
@@ -1173,6 +1194,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     openStore();
     startCharSync();
+    if (!FAKE_GAME) startAgent();
     autostart = autostartLib.create({
       name: 'mobingi-homework-helper', installed: () => app.isPackaged, exe: () => process.execPath,
       want: () => cfg.autostart === true, save: (on) => saveCfg({ autostart: on }),
@@ -1270,6 +1292,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('before-quit', () => {
     quitting = true;
+    if (channel) channel.stop();
     if (applog) applog.close();
     try { if (tracker.proc) tracker.proc.kill(); } catch { /* gone */ }
   });
