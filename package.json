@@ -4,6 +4,7 @@
   "private": true,
   "description": "숙제도우미 — 마비노기 모바일 캐릭터별 숙제 체크리스트 오버레이 (게임은 건드리지 않음)",
   "main": "src/main.js",
+  "mobingi": { "gameCache": 1 },
   "scripts": {
     "start": "electron .",
     "test": "node test/run.js"

@@ -118,6 +118,9 @@ const linksLib = require(path.join(SRC, 'charlinks.js'));
   } catch (e) {
     t.fail('exception', e);
   }
+  // the mobingi-addon host's game broker may answer get_my_info from a 5 s cache once the app says so: the sync needs
+  // no fresh read (a character chosen a few seconds late is fine) - docs/game-broker-design.md
+  t.check('package.json declares the game broker cache (mobingi.gameCache 1)', require('../../package.json').mobingi?.gameCache === 1);
   fs.rmSync(tmp, { recursive: true, force: true });
   process.exit(t.done() ? 0 : 1);
 })();
