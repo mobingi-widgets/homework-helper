@@ -39,6 +39,11 @@ for (const k of KINDS) {
 const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: 'utf-8' };
 delete env.ELECTRON_RUN_AS_NODE;
 if (process.env.MOBINGI_DEVMARK) {
+  // the path of the script, not a label: a label here made every suite fail at its --require (12-05) - say so once
+  if (!fs.existsSync(process.env.MOBINGI_DEVMARK)) {
+    console.error(`MOBINGI_DEVMARK는 devmark.js의 경로여야 합니다 (없는 파일: ${process.env.MOBINGI_DEVMARK}) - 안내 글은 MOBINGI_DEVMARK_TEXT`);
+    process.exit(2);
+  }
   env.NODE_OPTIONS = `${env.NODE_OPTIONS || ''} --require "${process.env.MOBINGI_DEVMARK.replace(/\\/g, '/')}"`.trim();
   env.DEV_MARK = process.env.MOBINGI_DEVMARK_TEXT || `npm test · ${path.basename(ROOT)} (화면 밖)`;
 }
