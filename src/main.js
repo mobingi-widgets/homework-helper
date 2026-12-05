@@ -374,7 +374,7 @@ function setMode(on) {
     win.setFocusable(false);
     win.setSkipTaskbar(true);
     win.setAlwaysOnTop(true, 'screen-saver');
-    win.setIgnoreMouseEvents(true, { forward: true });
+    win.setIgnoreMouseEvents(true);
     win.setOpacity(cfg.opacity || 1);
     interactive = false;
   }
@@ -526,7 +526,7 @@ function showBars(near) {
 function afterCancel() {
   toPage(windowState());
   if (!appMode && win && !win.isDestroyed()) {
-    win.setIgnoreMouseEvents(true, { forward: true });
+    win.setIgnoreMouseEvents(true);
     interactive = false;
   }
   place();
@@ -542,7 +542,7 @@ function onDrop(r) {
   }
   toPage(windowState());
   if (!appMode && win && !win.isDestroyed()) {
-    win.setIgnoreMouseEvents(true, { forward: true });
+    win.setIgnoreMouseEvents(true);
     interactive = false;
   }
   place();
@@ -1061,7 +1061,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
-  win.setIgnoreMouseEvents(true, { forward: true });
+  win.setIgnoreMouseEvents(true);
   win.setOpacity(cfg.opacity || 1);
   win.on('closed', () => { win = null; app.quit(); });
   win.on('moved', () => { if (appMode && !isDragging()) { const b = win.getBounds(); saveCfg({ appPos: { x: b.x, y: b.y } }); } });
@@ -1223,7 +1223,7 @@ if (!app.requestSingleInstanceLock()) {
       get: () => interactive,
       set: (on) => {
         interactive = on;
-        win.setIgnoreMouseEvents(!on, { forward: true });
+        win.setIgnoreMouseEvents(!on);
         if (!on) {
           toPage({ type: 'hover-reset' });
           if (tipAnchor) { tipAnchor = null; placeTip(); }
