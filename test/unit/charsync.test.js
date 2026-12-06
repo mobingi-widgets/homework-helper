@@ -33,9 +33,11 @@ const linksLib = require(path.join(SRC, 'charlinks.js'));
     t.check('...a paid command refused before anything starts', refused === 'refused');
     const noexe = await syncLib.runCli('get_my_info', { exe: path.join(tmp, 'no-such-cli.exe'), timeout: 3000 }).then(() => 'ok', (e) => e.status);
     t.check('...no CLI -> noexe (quiet)', noexe === 'noexe', noexe);
-    t.check('...the exe looked for: MOBINGI_CLI, else Program Files (x86)\\MabinogiMobile on C: - F:, else PATH',
-      syncLib.findExe({ MOBINGI_CLI: 'X:\\cli.exe' }, (p) => p === 'X:\\cli.exe') === 'X:\\cli.exe'
-      && syncLib.findExe({}, (p) => p === syncLib.DEFAULT_EXES[1]) === syncLib.DEFAULT_EXES[1] && syncLib.findExe({}, () => false) === 'MabinogiMobile_CLI.exe');
+    // where the exe is: findcli.js (findcli.test.js); here that a read asks it and a missing one says where it looked
+    const looked = await syncLib.runCli('get_my_info', { locate: async () => path.join(tmp, 'no-such-cli.exe'), searched: () => '찾아본 곳: 레지스트리 없음 · PATH', timeout: 3000 })
+      .then(() => null, (e) => e);
+    t.check('...the exe from findcli; a missing one: noexe with where it looked', looked?.status === 'noexe'
+      && looked.message === 'MabinogiMobile_CLI.exe를 찾지 못함 · 찾아본 곳: 레지스트리 없음 · PATH', looked?.message);
 
     // ---------------------------------------------------------------- the tabs
     const file = path.join(tmp, 'charlinks.json');

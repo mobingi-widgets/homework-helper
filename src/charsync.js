@@ -9,25 +9,19 @@
 //   a blocked one (the game's hourly AI check up) -> nothing happens; onStatus only when the state changes (one log line).
 // - onChange(identity | null) once each time what it read is different from the last read (the first read after start or
 //   after turning on included) - never again for the same character, so a tab the user picks by hand stays.
-// The exe: MOBINGI_CLI, else where the game puts it (Program Files (x86)\MabinogiMobile on C: - F:), else PATH (the
-// widget's src/game.py does the same).
+// The exe: findcli.js (MOBINGI_CLI, the registry's install folder, a running game's folder, Program Files (x86) on
+// C: - F:, PATH - the same file in 무게추 and 극악무도한 자동화); a 'noexe' says where it looked.
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
+const cli = require('./findcli');
 
 const ALLOWED = new Set(['get_my_info']);
-const DEFAULT_EXES = 'CDEF'.split('').map((d) => `${d}:\\Program Files (x86)\\MabinogiMobile\\MabinogiMobile_CLI.exe`);
 const LAST_PATH = () => path.join(process.env.LOCALAPPDATA || '', 'MabinogiMobileCLI', 'last-response.json');
 const INTERVAL = 15000;
 const TIMEOUT = 12000;
-
-function findExe(env = process.env, exists = fs.existsSync) {
-  if (env.MOBINGI_CLI && exists(env.MOBINGI_CLI)) return env.MOBINGI_CLI;
-  for (const p of DEFAULT_EXES) if (exists(p)) return p;
-  return 'MabinogiMobile_CLI.exe';           // (PATH - a missing one fails to start: 'noexe')
-}
 
 // a field as the connector gives it: a string, or { DisplayName, Value }
 const text = (v) => (v == null ? '' : typeof v === 'string' ? v.trim() : typeof v === 'object' ? String(v.Value ?? v.DisplayName ?? '').trim() : String(v).trim());
@@ -46,14 +40,16 @@ const keyOf = (id) => (id ? `${id.realm}\u0000${id.title}` : '');
 
 // the real call: the exe, one allowed command -> the parsed body (stdout JSON; an empty stdout -> the CLI's
 // last-response.json if it was written just now) | throws { status: 'off' | 'noexe' | 'bad' | 'timeout' }
-function runCli(command, { exe = findExe(), timeout = TIMEOUT, lastPath = LAST_PATH() } = {}) {
-  if (!ALLOWED.has(command)) return Promise.reject(Object.assign(new Error(`보내지 않는 명령: ${command}`), { status: 'refused' }));
+async function runCli(command, { exe, timeout = TIMEOUT, lastPath = LAST_PATH(), locate = cli.locate, searched = cli.searched } = {}) {
+  if (!ALLOWED.has(command)) throw Object.assign(new Error(`보내지 않는 명령: ${command}`), { status: 'refused' });
+  const file = exe ?? await locate();
   const started = Date.now();
   return new Promise((resolve, reject) => {
-    execFile(exe, [command], { windowsHide: true, timeout, encoding: 'buffer', maxBuffer: 1 << 20 }, (err, stdout) => {
+    execFile(file, [command], { windowsHide: true, timeout, encoding: 'buffer', maxBuffer: 1 << 20 }, (err, stdout) => {
       if (err) {
         const st = err.code === 'ENOENT' ? 'noexe' : err.killed ? 'timeout' : err.code === 5 ? 'off' : 'bad';
-        reject(Object.assign(new Error(st === 'off' ? '커넥터 꺼짐 (exit 5)' : String(err.message || err)), { status: st }));
+        const said = st === 'off' ? '커넥터 꺼짐 (exit 5)' : st === 'noexe' ? ['MabinogiMobile_CLI.exe를 찾지 못함', searched()].filter(Boolean).join(' · ') : String(err.message || err);
+        reject(Object.assign(new Error(said), { status: st }));
         return;
       }
       const out = Buffer.from(stdout || '').toString('utf8').trim();
@@ -106,4 +102,4 @@ function create({ on, onChange, onStatus, run = (c) => runCli(c), interval = INT
   };
 }
 
-module.exports = { create, runCli, findExe, identityOf, keyOf, ALLOWED, DEFAULT_EXES, INTERVAL };
+module.exports = { create, runCli, identityOf, keyOf, ALLOWED, INTERVAL };
