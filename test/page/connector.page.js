@@ -20,7 +20,7 @@ app.whenReady().then(async () => {
     const cfg = { charSync: true, cliPath: picked, leftOnly: false, show: 'always', noGame: 'hide', scale: 100, text: 100, opacity: 1 };
     let status = 'noexe';
     const { api } = load(path.join(SRC, 'main.js'), ['NAME', 'SCALE', 'TEXT', 'inText', 'problems', 'menuItems'], {
-      storeLib, cfg, sync: { status: () => status }, lock: null, editing: false, appMode: false, toast: null, uui: null, autostart: null,
+      storeLib, cfg, cli: require(path.join(SRC, 'findcli.js')), sync: { status: () => status }, lock: null, editing: false, appMode: false, toast: null, uui: null, autostart: null,
       tracker: { dead: false }, store: { readOnly: () => null } });
     const items = api.menuItems();
     t.check('the ⚠ line first, red, opens the picker', items[0].id === 'cli-pick' && items[0].warn === true &&

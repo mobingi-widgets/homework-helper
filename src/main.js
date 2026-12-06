@@ -674,7 +674,7 @@ function menuItems() {
   // (as words: the shared menu has no save / open picture - as bar icons they showed as empty buttons, 12-01)
   items.push({ type: 'item', id: 'export', label: '내보내기…', tip: '숙제·캐릭터·기록을 JSON 파일로' });
   items.push({ type: 'item', id: 'import', label: '가져오기…', tip: '내보낸 JSON 파일로 바꿉니다 — 바꾸기 전에 한 번 더 묻습니다' });
-  items.push({ type: 'item', id: 'cli-pick', label: '커넥터 위치 지정…', tip: cfg.cliPath ? `지정: ${cfg.cliPath}` : '' });
+  items.push({ type: 'item', id: 'cli-pick', label: '커넥터 위치 지정…', tip: cli.shownPath(cfg.cliPath) ? `지정: ${cli.shownPath(cfg.cliPath)}` : '' });
   if (appMode) items.push({ type: 'item', id: 'minimize', label: '창 최소화' });
   items.push({ type: 'sep' });
   items.push({
@@ -826,11 +826,12 @@ async function pickCli() {
   if (picking) return;
   picking = true;
   try {
-    const r = await cli.pick(dialog, fileParent(), cfg.cliPath || null);
-    if (!r) return;
+    // inside mobingi-addon the host's one path: its picker (its toast for another file); the app's own cliPath unused
+    const host = cli.hostCli();
+    const r = host ? await host.pick() : await cli.pick(dialog, fileParent(), cfg.cliPath || null);
+    if (!r || r.picked === false) return;
     if (r.wrong) { say(`${cli.EXE}를 골라 주세요`, 'warn'); return; }
-    saveCfg({ cliPath: r.path });
-    cli.setChosen(() => cfg.cliPath || null);
+    if (!host) { saveCfg({ cliPath: r.path }); cli.setChosen(() => cfg.cliPath || null); }
     logLine('info', '캐릭터 자동 전환', '커넥터 위치 지정', r.path);
     if (sync && cfg.charSync) sync.tick();
   } catch (e) {
