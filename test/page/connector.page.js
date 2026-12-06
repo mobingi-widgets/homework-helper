@@ -24,7 +24,7 @@ app.whenReady().then(async () => {
       tracker: { dead: false }, store: { readOnly: () => null } });
     const items = api.menuItems();
     t.check('the ⚠ line first, red, opens the picker', items[0].id === 'cli-pick' && items[0].warn === true &&
-      items[0].label === '⚠ AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…', JSON.stringify(items[0]));
+      items[0].label === '⚠ AI 커넥터를 찾지 못했습니다' && items[0].tip === '눌러서 커넥터 위치 지정', JSON.stringify(items[0]));
     const item = items.find((x) => x.id === 'cli-pick' && x.label === '커넥터 위치 지정…');
     t.check('the item, with "지정: <경로>"', !!item && item.tip === `지정: ${picked}`);
     fs.writeFileSync(path.join(out, 'menu-noexe.png'), await ctx.shot({ items, zoom: 1 }));
