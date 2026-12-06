@@ -656,7 +656,7 @@ function inText(ms) {
 function menuItems() {
   const items = [];
   for (const p of problems()) items.push({ type: 'info', label: `⚠ ${p}`, warn: true });
-  if (cfg.charSync && sync && sync.status() === 'noexe') items.push({ type: 'item', id: 'cli-pick', label: '⚠ AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…' });
+  if (cfg.charSync && sync && sync.status() === 'noexe') items.push({ type: 'item', id: 'cli-pick', label: '⚠ AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…', warn: true });
   items.push(...(lock ? lock.topItems() : []));
   const now = Date.now();
   const nd = storeLib.nextReset('daily', now);

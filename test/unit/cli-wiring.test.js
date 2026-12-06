@@ -15,6 +15,6 @@ t.check('another file: a toast, nothing kept', has("if (r.wrong) { say(`${cli.EX
 const at = main.indexOf('if (obj.found && !game.found) cli.forget();');
 t.check('the game window appearing forgets a "not found" first', at > 0 && at < main.indexOf('game = obj;', at));
 t.check('☰ item, always', has("items.push({ type: 'item', id: 'cli-pick', label: '커넥터 위치 지정…', tip: cfg.cliPath ? `지정: ${cfg.cliPath}` : '' });"));
-t.check('☰ warning line for a connector not found', has("sync.status() === 'noexe') items.push({ type: 'item', id: 'cli-pick', label: '⚠ AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…' });"));
+t.check('☰ warning line for a connector not found', has("sync.status() === 'noexe') items.push({ type: 'item', id: 'cli-pick', label: '⚠ AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…', warn: true });"));
 t.check('the item opens the picker', has("case 'cli-pick': pickCli(); return false;"));
 process.exit(t.done() ? 0 : 1);
