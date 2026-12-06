@@ -49,6 +49,7 @@ const trayState = require('./shared/tray-state');
 const nogameLib = require('./shared/nogame');
 const autostartLib = require('./shared/autostart');
 const charsyncLib = require('./charsync');
+const cli = require('./findcli');
 const charlinksLib = require('./charlinks');
 const agentCommands = require('./agent-commands');
 
@@ -142,6 +143,7 @@ function loadCfg() {
   c.lockSmall = c.lockSmall === true;
   c.lockShort = c.lockShort === true;
   c.charSync = c.charSync === true;
+  c.cliPath = typeof c.cliPath === 'string' && c.cliPath ? c.cliPath : null;
   if (!GROUPS.includes(c.group)) c.group = 'all';
   c.scale = stepped(c.scale, SCALE, 100);
   c.text = stepped(c.text, TEXT, 100);
@@ -620,6 +622,7 @@ function startTracker() {
       if (obj.type === 'keys') { dragKeys.feed(obj); continue; }      // (during a drag: the button and Esc)
       if (obj.type === 'zorder') { zorder.reply(obj); continue; }       // (the windows' real order: shared/zorder.js)
       if (obj.type === 'front') { refocus.done(); continue; }          // (the game put in front after a drag)
+      if (obj.found && !game.found) cli.forget();      // the game just came: a 'not found' is looked at again now
       game = obj;
       if (prof) prof.bump('tracker line');
       checkMode();
@@ -653,6 +656,7 @@ function inText(ms) {
 function menuItems() {
   const items = [];
   for (const p of problems()) items.push({ type: 'info', label: `⚠ ${p}`, warn: true });
+  if (cfg.charSync && sync && sync.status() === 'noexe') items.push({ type: 'item', id: 'cli-pick', label: '⚠ AI 커넥터를 찾지 못했습니다 · 커넥터 위치 지정…' });
   items.push(...(lock ? lock.topItems() : []));
   const now = Date.now();
   const nd = storeLib.nextReset('daily', now);
@@ -670,6 +674,7 @@ function menuItems() {
   // (as words: the shared menu has no save / open picture - as bar icons they showed as empty buttons, 12-01)
   items.push({ type: 'item', id: 'export', label: '내보내기…', tip: '숙제·캐릭터·기록을 JSON 파일로' });
   items.push({ type: 'item', id: 'import', label: '가져오기…', tip: '내보낸 JSON 파일로 바꿉니다 — 바꾸기 전에 한 번 더 묻습니다' });
+  items.push({ type: 'item', id: 'cli-pick', label: '커넥터 위치 지정…', tip: cfg.cliPath ? `지정: ${cfg.cliPath}` : '' });
   if (appMode) items.push({ type: 'item', id: 'minimize', label: '창 최소화' });
   items.push({ type: 'sep' });
   items.push({
@@ -733,6 +738,7 @@ function menuAct(id, opt) {
     case 'notice': consent.ask({ dir: __dirname, iconDir: ASSETS, title: NOTICE_TITLE, mode: 'view', zoom: baseZoom, near: dialogNear }); return false;
     case 'export': exportFile(); return false;
     case 'import': importFile(); return false;
+    case 'cli-pick': pickCli(); return false;
     case 'applog': logCard(); return false;
     case 'quit': app.quit(); return false;
     default: return false;
@@ -813,6 +819,27 @@ function tabMenuAct(cid, id) {
 // window is there; when what it reads changes (and once at the first read), the one tab linked to it is chosen - once:
 // a tab the user picks afterwards stays until the character changes again. Quiet when it cannot read (no toast; a log
 // line when the state changes - never the title itself: the log keeps no character names).
+// ☰ → 커넥터 위치 지정… (user 12-06): the user points at MabinogiMobile_CLI.exe - kept in the settings (cfg.cliPath),
+// tried right after MOBINGI_CLI (findcli.js). Another file is not kept (a toast says so); no 'none' - pick again.
+let picking = false;
+async function pickCli() {
+  if (picking) return;
+  picking = true;
+  try {
+    const r = await cli.pick(dialog, fileParent(), cfg.cliPath || null);
+    if (!r) return;
+    if (r.wrong) { say(`${cli.EXE}를 골라 주세요`, 'warn'); return; }
+    saveCfg({ cliPath: r.path });
+    cli.setChosen(() => cfg.cliPath || null);
+    logLine('info', '캐릭터 자동 전환', '커넥터 위치 지정', r.path);
+    if (sync && cfg.charSync) sync.tick();
+  } catch (e) {
+    logLine('warn', '캐릭터 자동 전환', '커넥터 위치 지정 실패', String((e && e.message) || e));
+  } finally {
+    picking = false;
+  }
+}
+
 const SYNC_STATUS = { ok: '읽는 중', notitle: '칭호 없음', off: '커넥터 꺼짐', noexe: 'CLI 없음', blocked: '게임이 잠시 막음', timeout: '응답 없음', bad: '응답 이상', refused: '보내지 않는 명령' };
 let sync = null;
 function startCharSync() {
@@ -1177,6 +1204,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', (_e, argv) => { if (!autostartLib.quiet(argv)) setShow(cfg.show === 'hidden' ? (cfg.showBefore || 'always') : cfg.show); });
   app.whenReady().then(async () => {
     cfg = loadCfg();
+    cli.setChosen(() => cfg.cliPath || null);
     uui = makeUpdateUi();
     if (process.env.UPDATE_DEMO) { await uui.demo(process.env.UPDATE_DEMO); app.quit(); return; }
     if (process.env.MOBINGI_UPDATE_SELFTEST) { await uui.selfTest(process.env.MOBINGI_UPDATE_SELFTEST); return; }
