@@ -152,7 +152,7 @@ def build_app(build):
         raise SystemExit("빌드 결과에 node_modules가 들어 있음 (build_exe.js ignore 확인): %s" % app)
     need = [NAME + ".exe"] + [os.path.join("resources", "app", *p.split("/")) for p in (
         "package.json", "src/main.js", "src/gamewin.ps1", "src/index.html", "src/notice.html", "assets/icon.png", "assets/tray.png",
-        "src/store.js", "src/migrations.js", "src/charsync.js", "src/findcli.js", "src/charlinks.js", "src/presets.json", "src/editor.html", "src/confirm.html", "assets/icons/game/index.json",
+        "src/store.js", "src/migrations.js", "src/charsync.js", "src/shared/findcli.js", "src/charlinks.js", "src/presets.json", "src/editor.html", "src/confirm.html", "assets/icons/game/index.json",
         "src/shared/updater.js", "src/shared/blake2b.js", "src/shared/apply-update.ps1", "src/shared/toast-ui.js",
         "src/shared/notice.css", "src/shared/notice.js", "src/shared/agent.js", "src/shared/mobingi-agent.ps1", "src/shared/mobingi-agent.cmd")]
     for need in need:

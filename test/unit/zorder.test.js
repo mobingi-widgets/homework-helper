@@ -15,7 +15,7 @@ const dialog = (name) => { const d = { up: false, keepTop() { if (!d.up) return 
 const ovl = win('overlay');
 const tip = win('tooltip', false);
 const toastWin = win('toast', false);
-const D = { uui: dialog('update'), consent: dialog('notice'), logUi: dialog('app log'), editorUi: dialog('숙제 편집'), confirmUi: dialog('confirm') };
+const D = { uui: dialog('update'), consent: dialog('notice'), logUi: dialog('app log'), editorUi: dialog('숙제 편집'), confirmUi: dialog('confirm'), cliCard: dialog('커넥터 위치') };
 const st = { ctx: false };
 const { api } = load(path.join(SRC, 'main.js'), ['raise', 'raiseDialogs'], {
   win: ovl, appMode: false, ctx: { isOpen: () => st.ctx }, tipWin: tip, toast: { window: () => toastWin }, ...D,

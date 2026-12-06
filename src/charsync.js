@@ -9,14 +9,14 @@
 //   a blocked one (the game's hourly AI check up) -> nothing happens; onStatus only when the state changes (one log line).
 // - onChange(identity | null) once each time what it read is different from the last read (the first read after start or
 //   after turning on included) - never again for the same character, so a tab the user picks by hand stays.
-// The exe: findcli.js (MOBINGI_CLI, the registry's install folder, a running game's folder, Program Files (x86) on
+// The exe: shared/findcli.js (MOBINGI_CLI, the registry's install folder, a running game's folder, Program Files (x86) on
 // C: - F:, PATH - the same file in 무게추 and 극악무도한 자동화); a 'noexe' says where it looked.
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
-const cli = require('./findcli');
+const cli = require('./shared/findcli');
 
 const ALLOWED = new Set(['get_my_info']);
 const LAST_PATH = () => path.join(process.env.LOCALAPPDATA || '', 'MabinogiMobileCLI', 'last-response.json');

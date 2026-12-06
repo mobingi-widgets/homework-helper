@@ -49,7 +49,7 @@ const trayState = require('./shared/tray-state');
 const nogameLib = require('./shared/nogame');
 const autostartLib = require('./shared/autostart');
 const charsyncLib = require('./charsync');
-const cli = require('./findcli');
+const cli = require('./shared/findcli');
 const charlinksLib = require('./charlinks');
 const agentCommands = require('./agent-commands');
 
@@ -453,7 +453,7 @@ function raise() {
   raiseDialogs();
 }
 function raiseDialogs() {
-  for (const d of [uui, consent, logUi, editorUi, confirmUi]) if (d && d.keepTop) d.keepTop();
+  for (const d of [uui, consent, logUi, editorUi, confirmUi, cliCard]) if (d && d.keepTop) d.keepTop();
 }
 
 function place() {
@@ -819,20 +819,23 @@ function tabMenuAct(cid, id) {
 // window is there; when what it reads changes (and once at the first read), the one tab linked to it is chosen - once:
 // a tab the user picks afterwards stays until the character changes again. Quiet when it cannot read (no toast; a log
 // line when the state changes - never the title itself: the log keeps no character names).
-// ☰ → 커넥터 위치 지정… (user 12-06): the user points at MabinogiMobile_CLI.exe - kept in the settings (cfg.cliPath),
-// tried right after MOBINGI_CLI (findcli.js). Another file is not kept (a toast says so); no 'none' - pick again.
+// ☰ → 커넥터 위치 지정… (user 12-06): where MabinogiMobile_CLI.exe is - the 커넥터 위치 card (shared/clicard.js, user
+// 12-07: state line · path box · 🔍 찾기 · 자동 감지); a pick is kept in the settings (cfg.cliPath) and tried right after
+// MOBINGI_CLI (shared/findcli.js); 자동 감지 that finds it drops the pick (null). Inside mobingi-addon the host's card.
+let cliCard = null;
+const connectorCard = () => (cliCard ??= require('./shared/clicard').create({ get: () => cfg.cliPath || null,
+  set: (file) => { saveCfg({ cliPath: file || null }); cli.setChosen(() => cfg.cliPath || null); },
+  near: () => dialogNear(), zoom: () => baseZoom, title: NAME, log: (level, text) => logLine(level, '캐릭터 자동 전환', '커넥터 위치', text) }));
 let picking = false;
 async function pickCli() {
   if (picking) return;
   picking = true;
   try {
-    // inside mobingi-addon the host's one path: its picker (its toast for another file); the app's own cliPath unused
+    // inside mobingi-addon the host's one path and its card; the app's own cliPath unused
     const host = cli.hostCli();
-    const r = host ? await host.pick() : await cli.pick(dialog, fileParent(), cfg.cliPath || null);
-    if (!r || r.picked === false) return;
-    if (r.wrong) { say(`${cli.EXE}를 골라 주세요`, 'warn'); return; }
-    if (!host) { saveCfg({ cliPath: r.path }); cli.setChosen(() => cfg.cliPath || null); }
-    logLine('info', '캐릭터 자동 전환', '커넥터 위치 지정', r.path);
+    const r = host ? await host.pick() : await connectorCard().open();
+    if (!r || r.picked === false || r.changed === false) return;
+    logLine('info', '캐릭터 자동 전환', '커넥터 위치 지정', r.path || '자동 감지');
     if (sync && cfg.charSync) sync.tick();
   } catch (e) {
     logLine('warn', '캐릭터 자동 전환', '커넥터 위치 지정 실패', String((e && e.message) || e));
