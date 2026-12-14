@@ -52,6 +52,52 @@ function kst(ms) {
   const d = new Date(ms + 9 * 3600000);
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 }
+// 비축형 (user 12-15): numbers with thousands marks; when a count was taken ("14:32 (방금)" / "12-14 22:10 (16시간 전)")
+const num = (n) => Number(n).toLocaleString('ko-KR');
+function measured(at) {
+  const d = new Date(at + 9 * 3600000);
+  const t = new Date(Date.now() + 9 * 3600000);
+  const hm = `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+  const day = d.getUTCFullYear() === t.getUTCFullYear() && d.getUTCMonth() === t.getUTCMonth() && d.getUTCDate() === t.getUTCDate()
+    ? hm : `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')} ${hm}`;
+  const ago = Date.now() - at;
+  return `${day} (${ago < 60000 ? '방금' : `${inText(ago)} 전`})`;
+}
+const SOURCE_NAME = { inventory: '인벤토리', character_storage: '캐릭터 창고', account_storage: '계정 창고' };
+// 비축형's picture: its item's (item-icons.js), unless the user chose an icon
+function itemIconEl(r) {
+  const i = el('span', 'gi item');
+  if (window.itemIcons && r.item) i.innerHTML = window.itemIcons.svg(r.item, (V.itemTypes || {})[r.item] || '', 14).replace('<svg ', '<svg class="ii" ');
+  return i;
+}
+// the count's cell: "1,240/2,000"; the connector lost (not done): 무게추's broken plug in the count's place
+const PLUG = '<svg class="plug" viewBox="20 8 120 46" aria-hidden="true"><g transform="translate(69 30) rotate(20) scale(3.8) translate(-12 -9)"><use href="#plug" clip-path="url(#plug-left)"/></g><g transform="translate(85 34) rotate(-24) scale(3.8) translate(-12 -9)"><use href="#plug" clip-path="url(#plug-right)"/></g></svg>';
+function stockCell(r) {
+  const c = el('span', 'cnt num');
+  const s = r.stock || {};
+  if (s.state === 'lost' && !r.done) { c.innerHTML = PLUG; c.append(`/${num(r.goal)}`); return c; }
+  c.textContent = `${r.n == null ? '—' : num(r.n)}/${num(r.goal)}`;
+  return c;
+}
+function stockTip(r) {
+  const s = r.stock || {};
+  const lost = s.state === 'lost';
+  const rows = [['유형', V.types[r.type] || ''], ['방식', V.kinds.stock || '비축형'], ['아이템', r.item || '']];
+  rows.push(['재고', `${lost || r.n == null ? '—' : num(r.n)} / ${num(r.goal)}`, lost || s.state === 'stale' ? 'dim' : '']);
+  if (r.done) rows.push(['상태', '완료 (직접 표시)']);
+  else if (!lost && r.n != null && r.n >= r.goal) rows.push(['상태', '만족 — 수량을 채웠습니다', 'good']);
+  if (lost) { if (s.have != null && s.at) rows.push(['마지막 값', `${num(s.have)} · ${measured(s.at).replace(/ \(.*\)$/, '')}`, 'dim']); }
+  else {
+    const parts = (r.sources || []).filter((k) => s.parts && s.parts[k] != null).map((k) => `${SOURCE_NAME[k]} ${num(s.parts[k])}`);
+    if (parts.length) rows.push(['합산', parts.join(' · ')]);
+    if (s.at) rows.push(['잰 시각', measured(s.at), s.state === 'stale' ? 'dim' : '']);
+  }
+  if (r.due) rows.push(['마감', `${r.due}${r.left != null ? ` (${dueText(r)})` : ''}`]);
+  if (r.level !== 'must') rows.push(['표시', LEVEL[r.level]]);
+  const note = lost ? `AI 커넥터 연결 끊김 — ${s.why || ''}` : s.state === 'stale' ? '이 캐릭터로 접속하면 다시 잽니다' : r.memo || undefined;
+  return { title: r.name, sub: r.builtin ? '기본 숙제' : '내 숙제', rows, ...(note ? { note } : {}),
+    lines: [r.done ? '클릭: 완료 해제 · 오른쪽 클릭: 메뉴' : '클릭: 완료 · 오른쪽 클릭: 메뉴'] };
+}
 const dueText = (r) => (r.left == null ? '' : r.left < 0 ? '끝' : r.left === 0 ? 'D-day' : `D-${r.left}`);
 // what a tab counts: 필수 rows not done (no gone / past ones)
 const open = (r) => !r.gone && !r.done && !r.past;
@@ -82,6 +128,7 @@ function drawTabs() {
 }
 
 function rowTip(r) {
+  if (!r.gone && r.kind === 'stock') return stockTip(r);
   if (r.gone) return { title: '더 이상 제공 안 함', lines: ['이 기본 숙제는 새 판에서 빠졌습니다', '기록은 남아 있습니다 · 숙제 편집에서 뺄 수 있습니다'] };
   const rows = [['유형', V.types[r.type] || ''], ['방식', V.kinds[r.kind] || '']];
   if (r.kind === 'count') rows.push(['진행', `${r.n} / ${r.goal}`]);
@@ -115,11 +162,18 @@ function rowEl(r) {
   // fixed cells (user report 2026-11-30, rows were off by a pixel or two): the control, the type badge, the icon -
   // there even when empty - then the name; on the right the due date (when any row in the list has one) and the count
   d.append(el('span', `ty${r.type ? ` t-${r.type}` : ''}`, r.type ? TY[r.type] : ''));
-  d.append(r.icon ? iconEl(r.icon) : el('span', 'gi none'));
+  const stock = r.kind === 'stock' && !r.gone;
+  if (stock) {
+    const s = r.stock || {};
+    d.classList.toggle('ok', !r.done && s.state !== 'lost' && r.n != null && r.n >= r.goal);     // 만족: counted enough, not clicked
+    d.classList.toggle('stale', !r.done && s.state === 'stale');
+    d.classList.toggle('lost', !r.done && s.state === 'lost');
+  }
+  d.append(r.icon ? iconEl(r.icon) : stock && r.item ? itemIconEl(r) : el('span', 'gi none'));
   d.append(el('span', 'nm', r.name));
   d.append(el('span', 'memo', r.memo && !r.builtin ? ` - ${r.memo}` : ''));   // (an app task's memo is its tooltip only)     // "레이드 - 화이트 서큐버스": dimmer, cut first (always there: it takes the room)
   if (withDue) d.append(el('span', 'due num', r.due ? dueText(r) : ''));
-  d.append(el('span', 'cnt num', r.kind === 'count' && !r.gone ? `${r.n}/${r.goal}` : ''));
+  d.append(stock ? stockCell(r) : el('span', 'cnt num', r.kind === 'count' && !r.gone ? `${r.n}/${r.goal}` : ''));
   d.tipModel = rowTip(r);
   return d;
 }

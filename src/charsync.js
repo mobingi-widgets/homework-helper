@@ -1,8 +1,8 @@
 // charsync.js - 캐릭터 자동 전환 (user 2026-12-01, off unless turned on in ☰): which character is in the game now, read
 // from the game's AI connector (MabinogiMobile_CLI.exe get_my_info - Title + RealmName; the connector has no character
 // name and the class changes freely, so the user wears a different title on each character).
-// - Reads only: get_my_info is the one command this file sends (ALLOWED) - anything else, above all the paid execute_*,
-//   is refused here, before a process starts.
+// - Reads only: get_my_info (and, for 비축형's counts - stockread.js - get_items) are the commands runCli sends
+//   (ALLOWED) - anything else, above all the paid execute_*, is refused here, before a process starts.
 // - Polls only while on() (the switch on, the game window there): one call at a time, every ~15 s; a call still running
 //   or not answering in time -> that round skipped.
 // - Quiet: the connector closed (exit 5 - the game's "MM AI 에이전트 활성화" off, or no game), no exe, an odd answer,
@@ -18,7 +18,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const cli = require('./shared/findcli');
 
-const ALLOWED = new Set(['get_my_info']);
+const ALLOWED = new Set(['get_my_info', 'get_items']);
 const LAST_PATH = () => path.join(process.env.LOCALAPPDATA || '', 'MabinogiMobileCLI', 'last-response.json');
 const INTERVAL = 15000;
 const TIMEOUT = 12000;
@@ -45,7 +45,7 @@ async function runCli(command, { exe, timeout = TIMEOUT, lastPath = LAST_PATH(),
   const file = exe ?? await locate();
   const started = Date.now();
   return new Promise((resolve, reject) => {
-    execFile(file, [command], { windowsHide: true, timeout, encoding: 'buffer', maxBuffer: 1 << 20 }, (err, stdout) => {
+    execFile(file, [command], { windowsHide: true, timeout, encoding: 'buffer', maxBuffer: 1 << 23 }, (err, stdout) => {
       if (err) {
         const st = err.code === 'ENOENT' ? 'noexe' : err.killed ? 'timeout' : err.code === 5 ? 'off' : 'bad';
         const said = st === 'off' ? '커넥터 꺼짐 (exit 5)' : st === 'noexe' ? ['MabinogiMobile_CLI.exe를 찾지 못함', searched()].filter(Boolean).join(' · ') : String(err.message || err);

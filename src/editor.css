@@ -113,3 +113,19 @@ button:disabled { opacity: .4; }
 .ty.t-event-weekly, .ty.t-event { background: var(--ty-event); color: var(--ty-ink); }
 .ty.t-goal { background: var(--ty-goal); color: var(--ty-ink); }
 .ty { text-shadow: none; font-weight: 700; }
+
+/* 비축형 (user 12-15): the item (아이템 선택), how many, where to add up; a dim line on how it is counted. An item's
+   picture (item-icons.js) where a task has no icon of its own. */
+.form .pickitem { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 5px; text-align: left; padding: 2px 6px; }
+.form .pickitem .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.form .pickitem .nm.none { color: var(--dim); }
+.form .pickitem .chg { flex: none; color: var(--dim); font-size: 11px; }
+.form input.qty { width: 90px; }
+.form .src { display: flex; gap: 10px; flex-wrap: wrap; }
+.form .src label { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
+.form .src input { margin: 0; accent-color: var(--accent); }
+.form .note { color: var(--dim); font-size: 11px; padding-left: 42px; line-height: 1.45; }
+.form .note.warn { color: var(--yellow); }
+.ii { flex: none; display: block; filter: drop-shadow(0 0 1px rgba(0,0,0,.9)); }
+.gi.item { background: none; -webkit-mask: none; display: inline-flex; align-items: center; justify-content: center; }
+.form .icons span.none .ii { width: 17px; height: 17px; }

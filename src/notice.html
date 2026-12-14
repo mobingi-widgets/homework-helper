@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="notice-version" content="3">
+<meta name="notice-version" content="4">
 <meta name="notice-marked-from" content="2">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-1PKXk10vqcNDlfz2MQiZE/spAWYa3siael28NmywQy0='">
 <title>숙제도우미 — 이용 안내</title>
@@ -70,9 +70,17 @@
     <li data-since="2">캐릭터가 바뀐 것을 알아챈 순간 한 번만, 그 캐릭터와 연결한 탭으로 바꿉니다.</li>
   </ul>
 
+  <h2>비축형 숙제 (넣었을 때만)</h2>
+  <ul>
+    <li data-since="4">어느 탭에든 비축형 숙제가 있을 때만, 게임 창이 있는 동안 15초마다 <code>MabinogiMobile_CLI.exe</code>로 지금 접속한 캐릭터의 칭호·서버 이름(<code>get_my_info</code>)과 가진 아이템 목록(<code>get_items</code> — 인벤토리 · 캐릭터 창고 · 계정 창고의 아이템과 개수)을 읽습니다.</li>
+    <li data-since="4">읽기만 합니다. 게임에 명령을 보내지 않고, 정령의 날개를 쓰지 않습니다. "MM AI 에이전트 활성화"가 꺼져 있으면 읽지 않습니다.</li>
+    <li data-since="4">비축형 숙제에서 고른 아이템의 개수만 이 PC에 남기고, 나머지 아이템 목록은 남기지 않습니다.</li>
+  </ul>
+
   <h2>이 PC에 저장하는 정보</h2>
   <ul>
     <li><code>%APPDATA%\homework-helper\homework.json</code> — 캐릭터 탭 이름, 숙제 목록, 내가 만든 숙제, 체크·횟수 기록, 아이콘·색.</li>
+    <li data-since="4"><code>%APPDATA%\homework-helper\stockreads.json</code> — 비축형 아이템의 마지막 개수와 잰 시각, 그 개수를 쓴 탭의 칭호·서버 이름.</li>
     <li><code>%APPDATA%\homework-helper\homework.json.v&lt;판&gt;.bak</code> — 저장 형식을 새 판으로 옮길 때 남기는 이전 파일(최근 3개).</li>
     <li><code>%APPDATA%\homework-helper\</code>에 화면 설정과 안내 판·동의 시각을 저장합니다.</li>
     <li data-since="2"><code>%APPDATA%\homework-helper\charlinks.json</code> — 탭에 연결한 칭호·서버 이름. 내보내기에는 넣지 않습니다.</li>
@@ -108,7 +116,7 @@
   </ul>
 </main>
 <footer>
-  <span class="ver">이용 안내 3판 · 2026-12-02</span>
+  <span class="ver">이용 안내 4판 · 2026-12-15</span>
   <span id="buttons"></span>
 </footer>
 <script src="notice.js"></script>

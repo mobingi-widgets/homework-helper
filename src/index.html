@@ -8,6 +8,12 @@
 <link rel="stylesheet" href="shared/lock.css">
 </head>
 <body class="expanded">
+<!-- 비축형 (user 12-15): 무게추's broken plug - the count's place while the AI connector is not answering -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="plug" fill="currentColor"><rect x="0" y="8.2" width="7" height="1.6" rx="0.8"/><rect x="6.4" y="4.2" width="8.6" height="9.6" rx="2"/><rect x="14.6" y="5.8" width="5.6" height="1.8" rx="0.6"/><rect x="14.6" y="10.4" width="5.6" height="1.8" rx="0.6"/></g>
+  <clipPath id="plug-left"><path d="M -2 -2 H 12 L 12.7 3 11.4 7 13 9.7 11 12.6 12.2 20 H -2 Z"/></clipPath>
+  <clipPath id="plug-right"><path d="M 26 -2 H 12 L 12.7 3 11.4 7 13 9.7 11 12.6 12.2 20 H 26 Z"/></clipPath>
+</defs></svg>
 <div id="area"></div>
 <div id="root">
   <div class="head">
@@ -34,6 +40,7 @@
   <div id="wlabel" hidden></div>
 </div>
 <script src="shared/hitrects.js"></script>
+<script src="item-icons.js"></script>
 <script src="renderer.js"></script>
 <script src="shared/lock-ui.js" data-bound=".head, #updpill, #panel" data-small="#menu" data-button=".head"></script>
 </body>

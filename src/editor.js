@@ -22,6 +22,10 @@ const LEVEL = { must: '필수', want: '관심', skip: '안 함' };
 const COLORS = { gold: '#ffd34a', orange: '#ff9a3c', red: '#ff7b6e', pink: '#ff8fc8', violet: '#b79cff', blue: '#6cb8ff', teal: '#4fd6c0', green: '#7ddc7a' };
 const COLOR_NAME = { gold: '금색', orange: '주황', red: '빨강', pink: '분홍', violet: '보라', blue: '파랑', teal: '청록', green: '초록' };
 const TYPE_OPTS = [['daily', '일간'], ['weekly', '주간'], ['event-weekly', '이벤트(주간)'], ['event', '이벤트'], ['goal', '목표']];
+// 비축형 (user 12-15): a 목표 task only - an item (아이템 선택, RA's picker), how many, and where to add up
+const STOCK_SOURCES = ['inventory', 'character_storage', 'account_storage'];
+const SOURCE_LABEL = { inventory: ['인벤토리', '지금 캐릭터의 가방'], character_storage: ['캐릭터 창고', '지금 캐릭터의 창고'], account_storage: ['계정 창고', '모든 캐릭터가 함께 쓰는 창고'] };
+const itemSvg = (name, size, type) => (window.itemIcons && name ? window.itemIcons.svg(name, type || (V && V.itemTypes && V.itemTypes[name]) || '', size).replace('<svg ', '<svg class="ii" ') : '');
 const inFilter = (type, f) => f === 'all' || (f === 'daily' ? type === 'daily' : f === 'weekly' ? type === 'weekly' || type === 'event-weekly' : type === 'event' || type === 'goal');
 
 function el(tag, cls, text) {
@@ -33,6 +37,8 @@ function el(tag, cls, text) {
 const send = (a, b) => window.hhe.act(a, b);
 const act = (op, args) => send('do', { op, char: charId, ...args });
 const iconEl = (id) => { const i = el('span', 'gi'); i.style.setProperty('--icon', `url("../assets/icons/game/${id}.svg")`); return i; };
+// a 비축형 task without an icon of its own: its item's picture (item-icons.js) in the icon's cell
+const itemIconEl = (name) => { const i = el('span', 'gi item'); i.innerHTML = itemSvg(name, 15); return i; };
 const curChar = () => (V ? V.chars.find((c) => c.id === charId) : null);
 const curRows = () => (curChar() ? curChar().rows : []);
 const shownCats = () => V.catalog.filter((t) => inFilter(t.type, filter) && (!query || `${t.name} ${t.memo && !t.builtin ? t.memo : ''}`.toLowerCase().includes(query)));
@@ -82,16 +88,16 @@ function itemEl(t, sideName, extra = {}) {
   if (pick[sideName].has(t.id)) d.classList.add('sel');
   if (t.color && COLORS[t.color]) d.style.setProperty('--c', COLORS[t.color]);
   d.append(el('span', `ty${t.type ? ` t-${t.type}` : ''}`, t.type ? TY[t.type] : ''));
-  d.append(t.icon ? iconEl(t.icon) : el('span', 'gi none'));        // (fixed cells - the icon's kept when there is none)
+  d.append(t.icon ? iconEl(t.icon) : t.kind === 'stock' && t.item ? itemIconEl(t.item) : el('span', 'gi none'));        // (fixed cells - the icon's kept when there is none)
   d.append(el('span', 'nm', t.name));
   d.append(el('span', 'memo', t.memo && !t.builtin ? ` - ${t.memo}` : ''));   // (an app task's memo is its tooltip only)      // (always there: it takes the room between)
-  d.append(el('span', 'meta', t.kind === 'count' ? `×${t.goal}` : ''));
+  d.append(el('span', 'meta', t.kind === 'count' ? `×${t.goal}` : t.kind === 'stock' ? `${Number(t.goal).toLocaleString('ko-KR')}개` : ''));
   d.append(el('span', 'meta', t.due ? t.due.slice(5) : ''));
   if (extra.level && extra.level !== 'must') { d.classList.add(extra.level); d.append(el('span', 'lvl', LEVEL[extra.level])); }
   if (extra.mine) d.append(el('span', 'mine', t.variant ? '메모' : '내 숙제'));
   if (extra.placed) d.classList.add('placed');
   if (extra.gone) d.classList.add('gone');
-  const kind = t.kind === 'count' ? `수량형 · 목표 ${t.goal}` : '수행형';
+  const kind = t.kind === 'count' ? `수량형 · 목표 ${t.goal}` : t.kind === 'stock' ? `비축형 · ${t.item} ${Number(t.goal).toLocaleString('ko-KR')}개` : '수행형';
   const whose = t.builtin ? ' · 기본 숙제' : t.variant ? ' · 기본 숙제 + 메모' : '';
   d.title = [t.name, `${(V.types || {})[t.type] || ''} · ${kind}${whose}`, t.memo || '', extra.tip || ''].filter(Boolean).join('\n');
   return d;
@@ -195,8 +201,10 @@ function openForm(id, variantOf) {
   const base = variantOf ? V.catalog.find((x) => x.id === variantOf) : null;
   const t = id ? V.catalog.find((x) => x.id === id) : base;
   form = { id: id && t ? t.id : null, builtin: !!(t && t.builtin && !base), variant: !!(base || (t && t.variant)), variantOf: base ? base.id : null, why: '',
-    fields: t ? { name: t.name, type: t.type, kind: t.kind, goal: t.goal || 3, due: t.due || '', memo: base ? '' : t.memo || '' }      // (a new variant: its own memo, not its app task's tooltip)
-      : { name: '', type: filter === 'weekly' ? 'weekly' : filter === 'other' ? 'event' : 'daily', kind: 'check', goal: 3, due: '', memo: '' },
+    fields: t ? { name: t.name, type: t.type, kind: t.kind, goal: t.goal || 3, due: t.due || '', memo: base ? '' : t.memo || '',
+      item: t.item || null, sources: [...(t.sources || STOCK_SOURCES)] }      // (a new variant: its own memo, not its app task's tooltip)
+      : { name: '', type: filter === 'weekly' ? 'weekly' : filter === 'other' ? 'event' : 'daily', kind: 'check', goal: 3, due: '', memo: '', item: null, sources: [...STOCK_SOURCES] },
+    note: '',
     look: { icon: t ? t.icon || null : null, color: t ? t.color || null : null } };
   drawForm();
   const first = $('form').querySelector(form.variant ? 'input[name=memo]' : 'input[name=name]');
@@ -227,24 +235,59 @@ function drawForm() {
   const ty = el('select');
   ty.name = 'type'; ty.disabled = lockd;
   for (const [v, l] of TYPE_OPTS) { const o = el('option', null, l); o.value = v; o.selected = F.type === v; ty.append(o); }
-  ty.addEventListener('change', () => { F.type = ty.value; drawForm(); });
+  ty.addEventListener('change', () => {
+    F.type = ty.value;
+    // 비축형 is a 목표 task's only: another type takes it back to 수행형, and says so in the form
+    if (F.kind === 'stock' && F.type !== 'goal') { F.kind = 'check'; form.note = '비축형은 목표 유형에서만 쓸 수 있어 수행형으로 바꿨습니다.'; }
+    drawForm();
+  });
   row('유형', ty);
   const seg = el('span', 'seg');
-  for (const k of ['check', 'count']) {
+  for (const k of ['check', 'count', 'stock']) {
     const b = el('button', F.kind === k ? 'on' : '', V.kinds[k]);
-    b.disabled = lockd;
+    b.disabled = lockd || (k === 'stock' && F.type !== 'goal');
+    if (k === 'stock') b.title = F.type === 'goal' ? '게임 아이템 재고를 AI 커넥터로 잽니다' : '목표 유형에서만 고를 수 있습니다';
     b.dataset.kind = k;
-    b.addEventListener('click', () => { F.kind = k; drawForm(); });
+    b.addEventListener('click', () => { if (F.kind !== k) { F.kind = k; form.note = ''; } drawForm(); });
     seg.append(b);
   }
   const kr = row('방식', seg);
   if (F.kind === 'count') kr.append(el('span', 'fl', '목표'), input('goal', 'number', F.goal, { min: 1, max: 999 }));
+  if (form.note) f.append(el('div', 'note warn', form.note));
+  if (F.kind === 'stock') {
+    const pick = el('button', 'pickitem');
+    pick.type = 'button';
+    pick.dataset.pick = '1';
+    pick.disabled = lockd;
+    pick.title = '아이템 고르기 — 이름 찾기 · 종류별 · 장비는 셀 수 없어 고를 수 없음';
+    pick.innerHTML = itemSvg(F.item, 16);
+    pick.append(el('span', `nm${F.item ? '' : ' none'}`, F.item || '아이템을 고르세요'), el('span', 'chg', '바꾸기…'));
+    pick.addEventListener('click', () => send('pick-item', { selected: F.item || null }));
+    row('아이템', pick);
+    row('수량', input('goal', 'number', F.goal, { min: 1, max: 9999999, className: 'qty' }));
+    const src = el('span', 'src');
+    for (const k of STOCK_SOURCES) {
+      const lab = el('label');
+      lab.title = SOURCE_LABEL[k][1];
+      const cb = el('input');
+      cb.type = 'checkbox';
+      cb.name = `src-${k}`;
+      cb.checked = F.sources.includes(k);
+      cb.disabled = lockd;
+      cb.addEventListener('change', () => { F.sources = STOCK_SOURCES.filter((x) => (x === k ? cb.checked : F.sources.includes(x))); });
+      lab.append(cb, document.createTextNode(SOURCE_LABEL[k][0]));
+      src.append(lab);
+    }
+    row('합산', src);
+    f.append(el('div', 'note', "게임 AI 커넥터로 잽니다(무료 조회). 수량을 채우면 '만족'으로 바뀌고, 완료는 직접 눌러 정합니다."));
+  }
   if (F.type === 'event' || F.type === 'goal') row('마감', input('due', 'date', F.due));
   const memo = input('memo', 'text', F.memo, { maxLength: 200, placeholder: form.variant ? '예: 화이트 서큐버스 — 이름 뒤에 붙음' : '이름 뒤에 흐리게 · 툴팁에 전체' });
   memo.disabled = !memoFree;
   row('메모', memo);
   const icons = el('div', 'icons');
-  const none = el('span', `none${form.look.icon ? '' : ' on'}`, '없음');
+  const none = el('span', `none${form.look.icon ? '' : ' on'}`, F.kind === 'stock' && F.item ? null : '없음');
+  if (F.kind === 'stock' && F.item) { none.innerHTML = itemSvg(F.item, 17); none.title = '고른 아이템 그림 (아이콘을 고르면 그것)'; }
   none.addEventListener('click', () => { form.look.icon = null; drawForm(); });
   icons.append(none);
   for (const ic of (V.icons || [])) {
@@ -291,8 +334,12 @@ function saveForm() {
     return;
   }
   if (!form.builtin && !form.variant && !String(F.name || '').trim()) { form.why = '이름을 적어 주세요'; drawForm(); return; }
-  const fields = { name: F.name, type: F.type, kind: F.kind, goal: F.kind === 'count' ? Number(F.goal) || 1 : undefined,
-    due: (F.type === 'event' || F.type === 'goal') && F.due ? F.due : null, memo: F.memo || '' };
+  const stock = F.kind === 'stock' && !form.builtin && !form.variant;
+  if (stock && !F.item) { form.why = '아이템을 고르세요'; drawForm(); return; }
+  if (stock && !F.sources.length) { form.why = '합산할 곳을 하나 이상 고르세요'; drawForm(); return; }
+  const fields = { name: F.name, type: F.type, kind: F.kind, goal: F.kind !== 'check' ? Number(F.goal) || 1 : undefined,
+    due: (F.type === 'event' || F.type === 'goal') && F.due ? F.due : null, memo: F.memo || '',
+    ...(stock ? { item: F.item, sources: [...F.sources] } : {}) };
   act('task-save', { id: form.id, fields, look: form.look, place: !form.id });
   closeForm();
 }
@@ -500,6 +547,9 @@ window.hhe.onModel((m) => {
   } else if (m.type === 'rename') {
     renaming = m.char;
     drawChars();
+  } else if (m.type === 'picked') {
+    // 아이템 선택's answer (picker-ui.js)
+    if (form && form.fields.kind === 'stock' && typeof m.name === 'string') { form.fields.item = m.name; if (V) V.itemTypes = { ...(V.itemTypes || {}), [m.name]: m.itemType || '' }; form.why = ''; drawForm(); }
   } else if (m.type === 'said') {
     hint(m.text);
   }

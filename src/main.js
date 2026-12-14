@@ -51,6 +51,7 @@ const autostartLib = require('./shared/autostart');
 const charsyncLib = require('./charsync');
 const cli = require('./shared/findcli');
 const charlinksLib = require('./charlinks');
+const stockreadLib = require('./stockread');
 const agentCommands = require('./agent-commands');
 
 const NAME = '숙제도우미';
@@ -150,7 +151,10 @@ function loadCfg() {
   return c;
 }
 function saveCfg(patch) {
+  const picked = patch && patch.char !== undefined && patch.char !== cfg.char;
   cfg = { ...cfg, ...patch };
+  // 비축형 (stockread.js): a tab picked - the tab in view may take this character's counts again; read it now
+  if (picked && stock) { stock.selected(); stock.poke(); }
   try { fs.writeFileSync(CFG_PATH(), JSON.stringify(cfg)); } catch { /* not fatal */ }
 }
 
@@ -160,9 +164,11 @@ function toPage(obj) {
 
 // -------------------------------------------------------------------- the data
 let store = null;
+let stock = null;               // 비축형's counts (stockread.js - startStock)
 let links = null;               // 캐릭터 자동 전환: tab -> the game character it is linked to (charlinks.js, this PC only)
 function openStore() {
-  store = storeLib.create({ file: path.join(app.getPath('userData'), 'homework.json'), presets: path.join(__dirname, 'presets.json') });
+  store = storeLib.create({ file: path.join(app.getPath('userData'), 'homework.json'), presets: path.join(__dirname, 'presets.json'),
+    stock: (cid, t) => (stock ? stock.of(cid, t) : null) });
   store.load();
   // (the data's shape: brought up from an older one - a copy kept; or a newer app's - read only, said in the ☰ ⚠)
   const m = store.migrated();
@@ -176,10 +182,17 @@ function pushView() {
   const v = store.view();
   if (!v.chars.some((c) => c.id === cfg.char)) saveCfg({ char: v.chars[0] ? v.chars[0].id : null });
   if (links) links.prune(v.chars.map((c) => c.id));
-  const m = { type: 'view', ...v, char: cfg.char, leftOnly: !!cfg.leftOnly, group: cfg.group, editing, icons: iconList(),
+  if (stock) stock.prune(v.chars.map((c) => c.id));
+  const m = { type: 'view', ...v, itemTypes: stockTypes(v), char: cfg.char, leftOnly: !!cfg.leftOnly, group: cfg.group, editing, icons: iconList(),
     charSync: !!cfg.charSync, links: cfg.charSync && links ? links.view() : {} };
   toPage(m);
   if (editorUi) editorUi.send(m);
+}
+// 비축형 items' types in the catalog (the pages draw item-icons.js by name + type)
+function stockTypes(v) {
+  const out = {};
+  for (const t of v.catalog) if (t && t.kind === 'stock' && t.item) out[t.item] = require('./picker-ui').typeOf(t.item);
+  return out;
 }
 // the icons a task may wear (assets/icons/game/index.json: [{ id, label }])
 let icons = null;
@@ -236,6 +249,7 @@ function doOp(a) {
   if (a.op === 'char-add' && r && r.ok) saveCfg({ char: r.id });
   if (a.op === 'char-add' && r && r.ok && editorUi) editorUi.send({ type: 'rename', char: r.id });
   pushView();
+  if (r && r.ok && stock && ['task-save', 'task-add', 'task-edit', 'place', 'paste'].includes(a.op)) stock.poke();     // (a 비축형 put in: count it now)
   return r;
 }
 // a short message in the bubble under the ☰
@@ -583,7 +597,11 @@ function editorAct(action, arg) {
   else if (action === 'row-menu') { if (arg) openMenu(() => rowMenuItems(arg.char, arg.ids), (id, opt) => rowMenuAct(arg.char, arg.ids, id, opt)); }
   else if (action === 'tab-menu') openMenu(() => tabMenuItems(arg), (id) => tabMenuAct(arg, id));
   else if (action === 'cat-menu') { if (arg) openMenu(() => catMenuItems(arg.char, arg.id), (id) => catMenuAct(arg.char, arg.id, id)); }
+  else if (action === 'pick-item') { const ew = editorUi && editorUi.window(); if (ew) itemPicker().open(ew, arg && arg.selected); }
 }
+// 아이템 선택 (비축형 - picker-ui.js, RA's picker): the name picked goes back to the form
+let pickerUi = null;
+const itemPicker = () => (pickerUi ??= require('./picker-ui').create({ zoom: () => baseZoom, onPick: (name) => { if (editorUi) editorUi.send({ type: 'picked', name, itemType: require('./picker-ui').typeOf(name) }); } }));
 // open (with a tab to rename at once - a double-click on the overlay's tab) or close the card
 function setEditing(on, rename) {
   if (!on) { if (editorUi) editorUi.close(); return; }
@@ -591,7 +609,7 @@ function setEditing(on, rename) {
   editing = true;
   if (cfg.show === 'hidden') setShow(cfg.showBefore || 'always');
   const v = store.view();
-  editor().open({ type: 'view', ...v, char: cfg.char, leftOnly: !!cfg.leftOnly, group: cfg.group, editing, icons: iconList(), rename: rename || null,
+  editor().open({ type: 'view', ...v, itemTypes: stockTypes(v), char: cfg.char, leftOnly: !!cfg.leftOnly, group: cfg.group, editing, icons: iconList(), rename: rename || null,
     charSync: !!cfg.charSync, links: cfg.charSync && links ? links.view() : {} });
   if (rename) editorUi.send({ type: 'rename', char: rename });
   pushView();
@@ -622,8 +640,10 @@ function startTracker() {
       if (obj.type === 'keys') { dragKeys.feed(obj); continue; }      // (during a drag: the button and Esc)
       if (obj.type === 'zorder') { zorder.reply(obj); continue; }       // (the windows' real order: shared/zorder.js)
       if (obj.type === 'front') { refocus.done(); continue; }          // (the game put in front after a drag)
-      if (obj.found && !game.found) cli.forget();      // the game just came: a 'not found' is looked at again now
+      const came = obj.found && !game.found;
+      if (came) cli.forget();      // the game just came: a 'not found' is looked at again now
       game = obj;
+      if (came && stock) stock.poke();             // (비축형: count at once)
       if (prof) prof.bump('tracker line');
       checkMode();
       place();
@@ -656,7 +676,7 @@ function inText(ms) {
 function menuItems() {
   const items = [];
   for (const p of problems()) items.push({ type: 'info', label: `⚠ ${p}`, warn: true });
-  if (cfg.charSync && sync && sync.status() === 'noexe') items.push({ type: 'item', id: 'cli-pick', label: '⚠ AI 커넥터를 찾지 못했습니다', tip: '눌러서 커넥터 위치 지정', warn: true });
+  if (((cfg.charSync && sync && sync.status() === 'noexe') || (stock && stock.status() === 'noexe'))) items.push({ type: 'item', id: 'cli-pick', label: '⚠ AI 커넥터를 찾지 못했습니다', tip: '눌러서 커넥터 위치 지정', warn: true });
   items.push(...(lock ? lock.topItems() : []));
   const now = Date.now();
   const nd = storeLib.nextReset('daily', now);
@@ -860,6 +880,40 @@ function startCharSync() {
   });
   sync.start();
 }
+// ------------------------------------------------------------ 비축형 (user 12-15)
+// stockread.js counts each 비축형 task's item every 15 s while some tab has one and the game window is there (free reads:
+// get_my_info + get_items); the rows redraw after each read. Quiet when it cannot read: the rows show the broken plug and
+// why (their tooltips), a log line when the state changes.
+const STOCK_STATUS = { ok: '읽는 중', nogame: '게임 없음', off: '커넥터 꺼짐', noexe: 'CLI 없음', timeout: '응답 없음', bad: '응답 이상', refused: '보내지 않는 명령' };
+// the items some tab's list asks for (비축형 tasks placed anywhere)
+function stockWanted() {
+  const out = new Set();
+  if (!store) return out;
+  for (const list of Object.values(store.data().lists || {})) {
+    for (const e of list || []) {
+      const t = store.task(e.id);
+      if (t && !t.retired && t.kind === 'stock' && t.item) out.add(t.item);
+    }
+  }
+  return out;
+}
+let stockShown = '';
+function startStock() {
+  if (stock) return;
+  stock = stockreadLib.create({
+    file: path.join(app.getPath('userData'), 'stockreads.json'),
+    run: process.env.HH_FAKE_CLI ? fakeCli(process.env.HH_FAKE_CLI) : (c) => charsyncLib.runCli(c),
+    interval: process.env.HH_FAKE_CLI && Number(process.env.HH_SYNC_MS) ? Number(process.env.HH_SYNC_MS) : undefined,
+    wanted: stockWanted, game: () => !!game.found, visible: () => cfg.char || null, links,
+    onRead: () => pushView(),
+    onStatus: (st, detail) => {
+      logLine(st === 'ok' ? 'info' : 'warn', '비축형', STOCK_STATUS[st] || st, st === 'ok' ? '' : detail);
+      if (st !== stockShown) { stockShown = st; pushView(); }
+    },
+  });
+  stock.start();
+}
+
 // the AI agent channel (user 2026-12-02, docs/agent-channel-design.md): always on - 127.0.0.1 standalone, or registered
 // in the mobingi-addon host (shared/agent.js decides). Commands: agent-commands.js, every change through doOp (the
 // screen's own path) or, for the deletes the screen confirms with a card, the same store call + a redraw.
@@ -944,6 +998,41 @@ async function syncSmoke(out) {
   fs.writeFileSync(out, JSON.stringify(r));
   app.quit();
 }
+// test only (HH_STOCK_SMOKE): 비축형 in the running app - a task put in the first tab, the stand-in connector's answers
+// (one per command), the row as the page draws it after reads; then the connector closed; what was seen -> the file, quit
+async function stockSmoke(outFile) {
+  const ms = Number(process.env.HH_SYNC_MS) || 200;
+  const wait = (n) => new Promise((r) => setTimeout(r, ms * n));
+  const answer = (byCommand) => fs.writeFileSync(process.env.HH_FAKE_CLI, JSON.stringify({ byCommand }));
+  const calls = () => { try { return Number(fs.readFileSync(`${process.env.HH_FAKE_CLI}.calls`, 'utf8')) || 0; } catch { return 0; } };
+  const me = { Title: '시험 칭호 가', RealmName: '시험 서버' };
+  const rowJs = "(() => { const r = [...document.querySelectorAll('#list .row')].find((x) => x.querySelector('.nm').textContent === '시험 비축'); return r ? { cnt: r.querySelector('.cnt').textContent, cls: [...r.classList], plug: !!r.querySelector('.cnt .plug'), pic: !!r.querySelector('.gi.item svg') } : null; })()";
+  const r = {};
+  try {
+    const tabs = store.view().chars.map((c) => c.id);
+    saveCfg({ char: tabs[0] });
+    answer({ get_my_info: me, get_items: [{ DisplayName: '강철괴', Location: 'inventory', Count: 30 }, { DisplayName: '강철괴', Location: 'account_storage', Count: 500 },
+      { DisplayName: '철괴', Location: 'inventory', Count: 9 }] });
+    r.before = calls();
+    await wait(3);
+    r.idleCalls = calls() - r.before;                       // no 비축형 yet: nothing read
+    doOp({ op: 'task-save', fields: { name: '시험 비축', type: 'goal', kind: 'stock', item: '강철괴', goal: 500 }, place: true, char: tabs[0] });
+    await wait(8);
+    r.calls = calls();
+    r.row = await win.webContents.executeJavaScript(rowJs);
+    r.status = stock.status();
+    answer({ get_my_info: { exit: 5 }, get_items: { exit: 5 } });
+    await wait(8);
+    r.lost = await win.webContents.executeJavaScript(rowJs);
+    r.lostStatus = stock.status();
+    r.file = (() => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'stockreads.json'), 'utf8')); } catch { return null; } })();
+    r.exported = JSON.stringify(store.exportData()).includes('시험 칭호');
+  } catch (e) {
+    r.error = String((e && e.stack) || e);
+  }
+  fs.writeFileSync(outFile, JSON.stringify(r));
+  app.quit();
+}
 // tests: the connector's answer from a file (HH_FAKE_CLI) - its body as JSON, or { "exit": 5 } for a closed one; each
 // call counted in <file>.calls
 function fakeCli(file) {
@@ -952,7 +1041,8 @@ function fakeCli(file) {
     let n = 0;
     try { n = Number(fs.readFileSync(`${file}.calls`, 'utf8')) || 0; } catch { /* first */ }
     fs.writeFileSync(`${file}.calls`, String(n + 1));
-    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    let j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (j && j.byCommand) j = j.byCommand[command] ?? {};          // (비축형 tests: one answer per command)
     if (j.exit === 5) throw Object.assign(new Error('exit 5'), { status: 'off' });
     return j;
   };
@@ -1226,6 +1316,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     openStore();
     startCharSync();
+    startStock();
     if (!FAKE_GAME) startAgent();
     autostart = autostartLib.create({
       name: 'mobingi-homework-helper', installed: () => app.isPackaged, exe: () => process.execPath,
@@ -1283,6 +1374,8 @@ if (!app.requestSingleInstanceLock()) {
       place();
       // HH_SYNC_SMOKE=<file> (+ HH_FAKE_CLI, HH_SYNC_MS): 캐릭터 자동 전환 as the app runs it - test/unit/charsync-app.test.js
       if (process.env.HH_SYNC_SMOKE) { syncSmoke(process.env.HH_SYNC_SMOKE); return; }
+      // HH_STOCK_SMOKE=<file> (+ HH_FAKE_CLI, HH_SYNC_MS): 비축형 as the app runs it - test/unit/stock-app.test.js
+      if (process.env.HH_STOCK_SMOKE) { stockSmoke(process.env.HH_STOCK_SMOKE); return; }
       // HH_SMOKE=<file>: what the start test reads back - the window, the page, the menu - then quit
       if (process.env.HH_SMOKE) {
         setTimeout(async () => {

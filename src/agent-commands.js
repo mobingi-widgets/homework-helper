@@ -44,11 +44,25 @@ function create(deps) {
     if (!t) fail('bad_args', `숙제 ${id}을(를) 찾을 수 없습니다. catalog로 목록을 보세요.`);
     return t;
   };
+  // 비축형 (user 12-15): its count as the screen shows it - state normal | satisfied (만족) | stale (another character's
+  // last count) | none (not counted yet) | off (the AI connector not answering: the last count, why)
+  const stockView = (r) => {
+    const s = r.stock || {};
+    const state = s.state === 'lost' ? 'off' : s.state === 'stale' ? 'stale' : r.n == null ? 'none' : r.n >= r.goal ? 'satisfied' : 'normal';
+    return { item: r.item, sources: r.sources, stock: { have: s.have ?? null, parts: s.parts || {}, at: s.at ? new Date(s.at).toISOString() : null, state, ...(s.why ? { why: s.why } : {}) } };
+  };
   const rowView = (r) => ({ id: r.id, name: r.name, type: r.type, kind: r.kind, goal: r.goal, value: r.n, done: r.done,
-    level: LEVEL_LABEL[r.level] ?? r.level, memo: r.memo, due: r.due, daysLeft: r.left, gone: r.gone });
+    level: LEVEL_LABEL[r.level] ?? r.level, memo: r.memo, due: r.due, daysLeft: r.left, gone: r.gone, ...(r.kind === 'stock' && !r.gone ? stockView(r) : {}) });
   const progView = (p) => ({ done: p.done, total: p.total, pct: p.pct == null ? null : Math.round(p.pct * 100) });
-  const fields = (args) => Object.fromEntries(['name', 'type', 'kind', 'goal', 'due', 'memo']
-    .filter((k) => args[k] !== undefined).map((k) => [k, k === 'goal' ? Number(args[k]) : args[k]]));
+  const SOURCES = ['inventory', 'character_storage', 'account_storage'];
+  const sourcesOf = (v) => {
+    const list = Array.isArray(v) ? v : String(v).split(',').map((x) => x.trim()).filter(Boolean);
+    const bad = list.filter((x) => !SOURCES.includes(x));
+    if (bad.length) fail('bad_args', `sources는 ${SOURCES.join(' · ')} 중에서 고릅니다 (모르는 값: ${bad.join(', ')}).`);
+    return list;
+  };
+  const fields = (args) => Object.fromEntries(['name', 'type', 'kind', 'goal', 'due', 'memo', 'item', 'sources']
+    .filter((k) => args[k] !== undefined).map((k) => [k, k === 'goal' ? Number(args[k]) : k === 'sources' ? sourcesOf(args[k]) : args[k]]));
 
   return [
     { name: 'characters', kind: 'read', summary: '캐릭터 탭 목록 · 지금 보이는 탭 · 필수 진행',
@@ -61,7 +75,7 @@ function create(deps) {
     { name: 'tasks', kind: 'read', summary: '한 캐릭터의 숙제(06:00 초기화 반영)',
       args: [{ name: 'char', type: 'string', doc: '캐릭터 id 또는 이름(없으면 지금 탭)' },
         { name: 'view', type: 'string', enum: ['all', 'weekly', 'daily'], doc: '모두 · 주간 · 일일(기본 all)' }],
-      returns: '{ char, progress, tasks: [{ id, name, type, kind, goal, value, done, level, memo, due, daysLeft }] }',
+      returns: '{ char, progress, tasks: [{ id, name, type, kind, goal, value, done, level, memo, due, daysLeft, item?, sources?, stock?: { have, parts, at, state } }] }',
       notes: ['진행은 필수 숙제만 셈'],
       handler: (args) => {
         const c = charOf(args.char);
@@ -71,9 +85,10 @@ function create(deps) {
         return { char: { id: c.id, name: c.name }, progress: progView(c.prog[g]), tasks: rows.map(rowView) };
       } },
     { name: 'catalog', kind: 'read', summary: '넣을 수 있는 숙제 전부(앱 기본 + 내 숙제)',
-      returns: '[{ id, name, type, kind, goal, builtin, memo, due }]',
+      returns: '[{ id, name, type, kind, goal, item?, sources?, builtin, memo, due }]',
       handler: () => deps.view().catalog.filter(Boolean).map((t) => ({ id: t.id, name: t.name, type: t.type, kind: t.kind,
-        ...(t.kind === 'count' && { goal: t.goal }), builtin: !!t.builtin, memo: t.memo || null, due: t.due || null })) },
+        ...(t.kind !== 'check' && t.goal && { goal: t.goal }), ...(t.kind === 'stock' && { item: t.item, sources: t.sources }),
+        builtin: !!t.builtin, memo: t.memo || null, due: t.due || null })) },
     { name: 'reset.next', kind: 'read', summary: '다음 초기화 시각(한국 시간 06:00 기준)',
       returns: '{ daily, weekly, "event-weekly" } (ISO)',
       handler: () => {
@@ -99,7 +114,7 @@ function create(deps) {
 
     { name: 'task.set', kind: 'free', summary: '숙제 체크 · 개수(화면의 클릭 · −와 같음)',
       args: [{ name: 'char', type: 'string', required: true }, { name: 'task', type: 'string', required: true },
-        { name: 'done', type: 'bool', doc: '수행형: true/false' }, { name: 'value', type: 'number', doc: '수량형: 값' },
+        { name: 'done', type: 'bool', doc: '수행형 · 비축형: true/false' }, { name: 'value', type: 'number', doc: '수량형: 값' },
         { name: 'delta', type: 'number', doc: '수량형: +1 · -1 등' }],
       returns: '{ value, done }',
       handler: (args) => {
@@ -107,6 +122,7 @@ function create(deps) {
         const t = taskOf(args.task);
         const given = ['done', 'value', 'delta'].filter((k) => args[k] !== undefined);
         if (given.length !== 1) fail('bad_args', '--done · --value · --delta 중 하나만 주세요.');
+        if (t.kind === 'stock' && args.done === undefined) fail('bad_args', '비축형은 --done만 씁니다(수량은 게임에서 잽니다).');
         const goal = t.kind === 'count' ? t.goal : 1;
         let r;
         if (args.done !== undefined) r = deps.op({ op: 'set', char: c.id, id: t.id, n: flag(args.done) ? goal : 0 });
@@ -142,8 +158,10 @@ function create(deps) {
       } },
     { name: 'task.add', kind: 'free', summary: '내 숙제 만들기(화면의 숙제 편집과 같은 검사)',
       args: [{ name: 'name', type: 'string', required: true }, { name: 'type', type: 'string', required: true, enum: ['daily', 'weekly', 'event-weekly', 'event', 'goal'] },
-        { name: 'kind', type: 'string', enum: ['check', 'count'], doc: '수행형 check(기본) · 수량형 count' },
-        { name: 'goal', type: 'number', doc: '수량형 목표 1~999' }, { name: 'due', type: 'string', doc: 'YYYY-MM-DD (event · goal만)' },
+        { name: 'kind', type: 'string', enum: ['check', 'count', 'stock'], doc: '수행형 check(기본) · 수량형 count · 비축형 stock(goal 유형만)' },
+        { name: 'goal', type: 'number', doc: '수량형 목표 1~999 · 비축형 수량 1~9,999,999' }, { name: 'due', type: 'string', doc: 'YYYY-MM-DD (event · goal만)' },
+        { name: 'item', type: 'string', doc: '비축형: 아이템 이름(게임 표기 그대로)' },
+        { name: 'sources', type: 'string', doc: '비축형: 합산할 곳 inventory,character_storage,account_storage (기본 전부)' },
         { name: 'memo', type: 'string' }, { name: 'char', type: 'string', doc: '만들고 이 캐릭터 목록에 넣기' }],
       returns: '{ id, name }',
       handler: (args) => {
@@ -153,13 +171,16 @@ function create(deps) {
       } },
     { name: 'task.edit', kind: 'free', summary: '내 숙제 고치기(앱 기본 숙제는 안 됨)',
       args: [{ name: 'task', type: 'string', required: true }, { name: 'name', type: 'string' }, { name: 'type', type: 'string', enum: ['daily', 'weekly', 'event-weekly', 'event', 'goal'] },
-        { name: 'kind', type: 'string', enum: ['check', 'count'] }, { name: 'goal', type: 'number' }, { name: 'due', type: 'string' }, { name: 'memo', type: 'string' }],
+        { name: 'kind', type: 'string', enum: ['check', 'count', 'stock'] }, { name: 'goal', type: 'number' }, { name: 'due', type: 'string' }, { name: 'memo', type: 'string' },
+        { name: 'item', type: 'string', doc: '비축형: 아이템 이름' }, { name: 'sources', type: 'string', doc: '비축형: inventory,character_storage,account_storage' }],
       returns: '{ id, name }',
       handler: (args) => {
         const t = taskOf(args.task);
         if (t.builtin) fail('bad_args', '기본 숙제는 고칠 수 없습니다 — 내 숙제로 복제해서 쓰세요');
         ok(deps.op({ op: 'task-edit', id: t.id, fields: fields(args) }));
-        return { id: t.id, name: taskOf(t.id).name };
+        const now = taskOf(t.id);
+        // (비축형 given another type: back to 수행형, as on the screen - said in the answer)
+        return { id: t.id, name: now.name, ...(t.kind === 'stock' && now.kind !== 'stock' && { kind: now.kind, note: '비축형은 목표 유형에서만 쓸 수 있어 수행형으로 바꿨습니다.' }) };
       } },
     { name: 'task.delete', kind: 'free', summary: '내 숙제 지우기(모든 캐릭터 목록 · 진행 기록에서)', requiresConfirm: true,
       args: [{ name: 'task', type: 'string', required: true }], returns: '{ deleted }',

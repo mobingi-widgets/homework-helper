@@ -27,8 +27,8 @@ const linksLib = require(path.join(SRC, 'charlinks.js'));
     const st = (b) => { try { identityOf(b); return 'ok'; } catch (e) { return e.status; } };
     t.check('...blocked (the game\'s hourly AI check) / an error / no fields -> not an answer', st({ error: 'blocked', kind: 'continuous_run_limit' }) === 'blocked' && st({ error: 'x' }) === 'bad' && st({ Level: 1 }) === 'bad' && st(null) === 'bad');
 
-    // ---------------------------------------------------------------- only get_my_info
-    t.check('only get_my_info may be sent', [...syncLib.ALLOWED].join() === 'get_my_info');
+    // ------------------------------------------- free reads only: get_my_info, and get_items for 비축형 (12-15)
+    t.check('only get_my_info and get_items may be sent', [...syncLib.ALLOWED].join() === 'get_my_info,get_items');
     const refused = await syncLib.runCli('execute_crafting', { exe: path.join(tmp, 'must-not-start.exe') }).then(() => 'sent', (e) => e.status);
     t.check('...a paid command refused before anything starts', refused === 'refused');
     const noexe = await syncLib.runCli('get_my_info', { exe: path.join(tmp, 'no-such-cli.exe'), timeout: 3000 }).then(() => 'ok', (e) => e.status);

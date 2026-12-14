@@ -30,7 +30,15 @@ const TYPES = {
 };
 const TYPE_ORDER = ['daily', 'weekly', 'event-weekly', 'event', 'goal'];
 // 수행형 (a check) / 수량형 (a −/+ counter, n/N) - user 2026-11-30; both keep one integer (수행형: goal 1)
-const KINDS = { check: '수행형', count: '수량형' };
+// 비축형 (user 12-15): a 목표 task only - an item and how many, counted by the game's AI connector (stockread.js) in the
+// places chosen (SOURCES, at least one); reaching it is '만족', never done by itself - a click marks it done (kept as
+// 수행형's one integer: progress 0 / 1), and that click wins over what the count says.
+const KINDS = { check: '수행형', count: '수량형', stock: '비축형' };
+const SOURCES = ['inventory', 'character_storage', 'account_storage'];
+const STOCK_MAX = 9999999;
+const ITEM_MAX = 60;
+const kindOf = (k) => (k === 'count' || k === 'stock' ? k : 'check');
+const unitOf = (k) => (k === 'count' ? 'count' : 'check');     // progress: a 비축형 keeps done / not done as a 수행형 does
 const LEVELS = ['must', 'want', 'skip'];       // 필수 / 관심 / 안 함
 // a row's colour (user 2026-11-30): a small palette by name (the page has the shades) - none = the text colour
 const COLORS = ['gold', 'orange', 'red', 'pink', 'violet', 'blue', 'teal', 'green'];
@@ -84,12 +92,16 @@ const inGroup = (type, g) => g === 'all' || (g === 'daily' ? type === 'daily' : 
 function progress(rowList, g) {
   const rs = rowList.filter((r) => r.level === 'must' && !r.gone && !r.past && r.type && inGroup(r.type, g));
   if (!rs.length) return { pct: null, done: 0, total: 0 };
-  return { pct: rs.reduce((s, r) => s + r.pct, 0) / rs.length, done: rs.filter((r) => r.done).length, total: rs.length };
+  // (a 비축형 at 만족 is not done until clicked: its share stays just under full - the tab and group never read 100 % for it)
+  const own = (r) => (r.kind === 'stock' && !r.done ? Math.min(r.pct, 0.99) : r.pct);
+  return { pct: rs.reduce((s, r) => s + own(r), 0) / rs.length, done: rs.filter((r) => r.done).length, total: rs.length };
 }
 
 // 수량형 <-> 수행형 / another goal (user 2026-11-30): one integer either way. Done stays done (at the new goal), a
 // 수량형 made 수행형 keeps whether it was done, otherwise the count stays, cut to the new goal.
 function convert(n, oldKind, oldGoal, newKind, newGoal) {
+  oldKind = unitOf(oldKind);
+  newKind = unitOf(newKind);
   const wasDone = n >= oldGoal;
   if (newKind === 'check') return wasDone ? 1 : 0;
   if (oldKind === 'check') return wasDone ? newGoal : 0;
@@ -264,18 +276,29 @@ function create(o) {
     if (!name) return { why: '이름을 적어 주세요' };
     const type = f.type != null ? f.type : base.type;
     if (!TYPES[type]) return { why: '유형이 없습니다' };
-    const kind = (f.kind != null ? f.kind : base.kind) === 'count' ? 'count' : 'check';
-    const goal = kind === 'count' ? Math.max(1, Math.min(GOAL_MAX, Math.round(Number(f.goal != null ? f.goal : base.goal) || 1))) : undefined;
+    let kind = kindOf(f.kind != null ? f.kind : base.kind);
+    if (kind === 'stock' && type !== 'goal') kind = 'check';           // 비축형: a 목표 task only (another type -> 수행형)
+    const max = kind === 'stock' ? STOCK_MAX : GOAL_MAX;
+    const goal = kind !== 'check' ? Math.max(1, Math.min(max, Math.round(Number(f.goal != null ? f.goal : base.goal) || 1))) : undefined;
+    let item;
+    let sources;
+    if (kind === 'stock') {
+      item = clean(f.item != null ? f.item : base.item, ITEM_MAX);
+      if (!item) return { why: '아이템을 고르세요' };
+      const src = Array.isArray(f.sources) ? f.sources : Array.isArray(base.sources) ? base.sources : SOURCES;
+      sources = SOURCES.filter((x) => src.includes(x));
+      if (!sources.length) return { why: '합산할 곳을 하나 이상 고르세요' };
+    }
     let due = f.due !== undefined ? f.due : base.due;
     due = due && TYPES[type].every === 0 && /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null;   // a due date: event / goal only
     const memo = clean(f.memo != null ? f.memo : base.memo, MEMO_MAX) || null;
-    return { name, type, kind, goal, due, memo };
+    return { name, type, kind, goal, due, memo, item, sources };
   }
   function addTask(f) {
     const c = checkFields(f || {});
     if (c.why) return fail(c.why);
     const t = { id: `custom-${crypto.randomUUID()}`, ...c };
-    if (!t.goal) delete t.goal;
+    for (const k of ['goal', 'item', 'sources']) if (t[k] === undefined) delete t[k];
     data().custom.push(t);
     return done({ id: t.id });
   }
@@ -292,7 +315,7 @@ function create(o) {
     // 수량형 <-> 수행형 (user 2026-11-30): progress is one integer either way; done stays done, undone stays undone
     const oldGoal = t.kind === 'count' ? t.goal : 1;
     const newGoal = c.kind === 'count' ? c.goal : 1;
-    if (oldGoal !== newGoal || t.kind !== c.kind) {
+    if (oldGoal !== newGoal || unitOf(t.kind) !== unitOf(c.kind)) {
       for (const per of Object.values(data().progress)) {
         const p = per[id];
         if (!p) continue;
@@ -302,7 +325,7 @@ function create(o) {
       }
     }
     Object.assign(t, c);
-    if (t.kind !== 'count') delete t.goal;
+    for (const k of ['goal', 'item', 'sources']) if (t[k] === undefined) delete t[k];
     return done({ id });
   }
   function removeTask(id) {
@@ -322,7 +345,7 @@ function create(o) {
     if (!t) return fail('없는 숙제');
     if (t.variant && !t.retired) return addVariant(t.base, t.memo, { icon: t.icon, color: t.color });
     const c = { id: `custom-${crypto.randomUUID()}`, name: clean(`${t.name}`, NAME_MAX), type: t.type, kind: t.kind,
-      ...(t.kind === 'count' ? { goal: t.goal } : {}), due: t.due || null, memo: t.memo || null, ...(t.icon ? { icon: t.icon } : {}), from: id };
+      ...(t.kind !== 'check' && t.goal ? { goal: t.goal } : {}), ...(t.kind === 'stock' ? { item: t.item, sources: [...(t.sources || SOURCES)] } : {}), due: t.due || null, memo: t.memo || null, ...(t.icon ? { icon: t.icon } : {}), from: id };
     data().custom.push(c);
     if (t.color) data().looks[c.id] = { color: t.color };
     return done({ id: c.id });
@@ -481,7 +504,7 @@ function create(o) {
     if (s != null && p.at !== s) return 0;
     // kept under another goal or kind (an app task retuned by a newer presets edition): the same integer rule as an edit
     const goal = t.kind === 'count' ? t.goal : 1;
-    if (p.g != null && (p.g !== goal || (p.k && p.k !== t.kind))) return convert(p.n || 0, p.k || (p.g === 1 ? 'check' : 'count'), p.g, t.kind, goal);
+    if (p.g != null && (p.g !== goal || (p.k && unitOf(p.k) !== unitOf(t.kind)))) return convert(p.n || 0, p.k || (p.g === 1 ? 'check' : 'count'), p.g, t.kind, goal);
     return Math.min(p.n || 0, goal);
   }
   function setCount(cid, id, n) {
@@ -508,9 +531,20 @@ function create(o) {
       const goal = t ? (t.kind === 'count' ? t.goal : 1) : 1;
       const n = t ? Math.min(goal, count(cid, e.id)) : 0;
       const left = t && t.due ? daysLeft(t.due, t0) : null;
-      return { id: e.id, level: e.level, gone: !t || !!t.retired, name: t ? t.name : '더 이상 제공 안 함', variant: !!(t && t.variant), type: t ? t.type : null, kind: t ? t.kind : 'check',
+      const r = { id: e.id, level: e.level, gone: !t || !!t.retired, name: t ? t.name : '더 이상 제공 안 함', variant: !!(t && t.variant), type: t ? t.type : null, kind: t ? t.kind : 'check',
         goal, n, done: !!t && n >= goal, memo: t ? t.memo || null : null, due: t ? t.due || null : null, left, past: left != null && left < 0, builtin: !!(t && t.builtin),
         icon: t ? t.icon : null, color: t ? t.color : null, pct: t ? Math.min(1, n / goal) : 0 };
+      // 비축형: the goal is the item count; done is the click; the fill and 만족 come from the last count (o.stock - stockread.js)
+      if (t && !r.gone && t.kind === 'stock') {
+        const s = o.stock ? o.stock(cid, t) : null;
+        r.goal = t.goal;
+        r.item = t.item;
+        r.sources = t.sources;
+        r.stock = s;
+        r.n = s && s.have != null ? s.have : null;
+        r.pct = r.done ? 1 : s && s.have != null ? Math.min(1, s.have / t.goal) : 0;
+      }
+      return r;
     });
   }
   function view() {
@@ -531,4 +565,4 @@ function create(o) {
     addChar, renameChar, removeChar, moveChar, place, unplace, unplaceMany, moveMany, paste, setLevel, setLevelMany, exportData, importData, count, setCount, toggle, bump };
 }
 
-module.exports = { SCHEMA: VERSION, create, loadPresets, progress, inGroup, GROUPS, periodStart, nextReset, daysLeft, isDefault, isCustom, TYPES, TYPE_ORDER, KINDS, LEVELS, COLORS, NAME_MAX, MEMO_MAX, CHAR_MAX };
+module.exports = { SOURCES, STOCK_MAX, SCHEMA: VERSION, create, loadPresets, progress, inGroup, GROUPS, periodStart, nextReset, daysLeft, isDefault, isCustom, TYPES, TYPE_ORDER, KINDS, LEVELS, COLORS, NAME_MAX, MEMO_MAX, CHAR_MAX };
