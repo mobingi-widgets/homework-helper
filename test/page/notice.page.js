@@ -70,7 +70,7 @@ app.whenReady().then(async () => {
 
     p = await open({ mode: 'ask', seen: '1' });
     s = await p.st();
-    t.check('agreed to 1: 바뀜 on the 14 changed items (2판 7 + 3판 에이전트 창구 3 + 4판 비축형 4), the checkbox', s.box && s.marks === 14, JSON.stringify([s.box, s.marks]));
+    t.check('agreed to 1: 바뀜 on the 15 changed items (2판 6 + 3판 에이전트 창구 3 + 4판 비축형 6), the checkbox', s.box && s.marks === 15, JSON.stringify([s.box, s.marks]));
     t.check('...the same two buttons (the agreement is to all of it)', JSON.stringify(s.buttons) === '["동의하지 않음 (종료)","동의하고 시작"]');
     await p.shot('since-1.png');
     await p.w.webContents.executeJavaScript("document.querySelector('.diff-toggle input').click()");
@@ -84,7 +84,7 @@ app.whenReady().then(async () => {
     // 4판 (user 12-15): 비축형 reads get_items - asked again of who agreed to 3
     p = await open({ mode: 'ask', seen: '3' });
     s = await p.st();
-    t.check('agreed to 3: 바뀜 on the 4 비축형 items, the section and its words', s.box && s.marks === 4 && s.h2.includes('비축형 숙제 (넣었을 때만)')
+    t.check('agreed to 3: 바뀜 on the 6 비축형 items (the summary card: 게임 · 이 PC too), the section and its words', s.box && s.marks === 6 && s.h2.includes('비축형 숙제 (넣었을 때만)')
       && s.text.includes('get_items') && s.text.includes('stockreads.json') && s.text.includes('나머지 아이템 목록은 남기지 않습니다'), JSON.stringify([s.box, s.marks]));
     t.check('...no console error', p.errors.length === 0, p.errors.join(' | '));
     await p.shot('since-3.png');
