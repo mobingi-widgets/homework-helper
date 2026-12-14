@@ -206,6 +206,19 @@ app.whenReady().then(async () => {
     await settle();
     t.check('고르기 sends the name back', picks.some(([a, i]) => a === 'pick-item' && i && i.name === '강철괴'), JSON.stringify(picks));
     await shot('picker', pw);
+
+    // 재료 (12-15): the drop-only inputs - found by search, each with its icon, no method tag, selectable
+    await pj("{ const s = document.getElementById('search'); s.value = '영혼석'; s.dispatchEvent(new Event('input')); }");
+    await settle();
+    const soul = await pj(`[...document.querySelectorAll('#list .opt')].map((o) => ({ n: o.querySelector('.n').textContent,
+      icon: !!o.querySelector('.ico svg path'), tags: [...o.querySelectorAll('.tag')].map((x) => x.textContent), off: o.classList.contains('off') }))`);
+    t.check('검색 영혼석: the 10 (6 now + 4 coming), each drawn, no method tag, none dimmed', soul.length === 10
+      && soul.every((r) => r.icon && !r.off && !r.tags.some((x) => /제작|가공|채집/.test(x))) && soul.some((r) => r.n === '모독의 영혼석'), JSON.stringify(soul));
+    await shot('picker-soul', pw);
+    await pj("{ const s = document.getElementById('search'); s.value = ''; s.dispatchEvent(new Event('input')); [...document.querySelectorAll('#rail button')].find((b) => b.textContent.startsWith('재료')).click(); }");
+    await settle();
+    t.check('the 재료 tab lists them all', await pj("document.querySelectorAll('#list .opt').length >= 109"));
+    await shot('picker-mat', pw);
     pw.destroy();
 
     t.check('no page errors', !pageErrors.length, pageErrors.join(' | '));

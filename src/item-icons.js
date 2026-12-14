@@ -194,6 +194,60 @@
   G.can = (a = '#c9502f') => S('M9 8 C9 2 23 2 23 8', '#6f7c8c', 1.5) + o(R(7, 8, 18, 20, '#b7c0cb', 2) + R(7, 13, 18, 10, a, 0) + E(16, 8, 9, 2.5, '#d7dde4'))
     + H('M10 15 V21', lt(a, 0.5), 1.4);
 
+  // ---- 재료 · recipe inputs that only drop (HH 12-15)
+  // 영혼석: a crystal grown out of a dark rock; 마력석: crystals bursting from dark ground in a glow; 마나석: one long cut crystal
+  G.soulstone = (a) => o(P('M3 28 C3 23 7 21 11 22 C13 19 19 19 21 22 C25 21 29 23 29 28 Z', '#3b3e45')
+    + P('M9 23 L7 13 L11 10 L13 22 Z', dk(a, 0.15)) + P('M19 23 L22 9 L26 13 L24 23 Z', dk(a, 0.1)) + P('M11 24 L12 9 L16.5 2 L21 9 L20 24 Z', a) + P('M16.5 2 L21 9 L16.5 12 Z', lt(a, 0.35)))
+    + H('M14 10 L14 19', lt(a, 0.7), 1.4) + D(6, 26, 1, lt(a, 0.4)) + D(26, 25.5, 1, lt(a, 0.4));
+  G.magicstone = (a) => `<circle cx="16" cy="17" r="13" fill="${lt(a, 0.3)}" opacity=".35"/>` + o(E(16, 26, 13, 4, '#2b2e36')
+    + P('M8 25 L4 13 L9 15 L12 25 Z', dk(a, 0.15)) + P('M20 25 L27 11 L28 17 L24 26 Z', dk(a, 0.15))
+    + P('M11 26 L10 12 L13 7 L15 26 Z', lt(a, 0.15)) + P('M17 26 L19 6 L23 11 L21 26 Z', a) + P('M13 26 L14 8 L16.5 3 L19 8 L19 26 Z', lt(a, 0.3)))
+    + H('M15.5 9 V20', '#ffffff', 1.3) + spark(26, 5, 2.4) + spark(6, 8, 1.8);
+  G.manastone = (a) => o(P('M5 24 L14 4 L22 2 L27 9 L18 29 L10 30 Z', a) + P('M14 4 L22 2 L27 9 L19 11 Z', lt(a, 0.35)) + P('M19 11 L27 9 L18 29 Z', dk(a, 0.2)))
+    + H('M12 13 L8.5 22', '#ffffff', 1.5);
+  // 생가죽: a flat raw sheet (the 가죽 tiers are the tanned pelt)
+  G.hide = (a) => o(P('M4 9 C9 7 13 4 18 5 C22 6 26 4 29 6 C28 11 29 17 27 22 C26 26 28 28 26 29 C20 27 13 29 7 28 C5 27 3 25 4 22 C5 17 2 13 4 9 Z', a))
+    + D(10, 13, 1.2, dk(a, 0.15)) + D(18, 11, 1, dk(a, 0.15)) + D(22, 19, 1.3, dk(a, 0.15)) + D(12, 22, 1, dk(a, 0.15)) + H('M8 11 C11 9.5 14 9 17 9', lt(a, 0.35), 1.3);
+  // 도구 부품: a crate of tool parts - the tier is the crate's trim
+  G.partsbox = (a, c = '#c9a46a') => S('M10 13 L13 3', WOOD, 2) + o(R(14, 4, 4.5, 10, GLASS, 1.5) + R(19.5, 6, 4.5, 8, '#7fb0e6', 1.5) + P('M9 7 L13 5 L13.5 8 L10 10 Z', STEEL))
+    + o(R(3, 13, 26, 15, c, 1.5) + R(3, 13, 26, 4, a, 1) + R(3, 24, 26, 4, a, 1)) + H('M8 17 L13 24 M19 17 L24 24', dk(c, 0.25), 1.2);
+  G.rawmeat = (a) => o(P('M4 14 C4 8 10 5 17 6 C24 6 29 10 28 17 C28 23 22 27 15 27 C8 27 4 21 4 14 Z', a))
+    + H('M9 12 C12 15 10 19 14 21 M17 9 C16 13 20 15 19 19 M22 12 C24 15 22 18 25 20', '#f6e6e0', 1.5);
+  G.shaker = (a, c = '#cfd8e0') => o(R(10, 3, 12, 7, c, 2) + P('M9 10 H23 V26 C23 28 21.5 29 20 29 H12 C10.5 29 9 28 9 26 Z', GLASS) + P('M9 17 H23 V26 C23 28 21.5 29 20 29 H12 C10.5 29 9 28 9 26 Z', a))
+    + D(13.5, 6, 0.8, K) + D(16, 6, 0.8, K) + D(18.5, 6, 0.8, K) + H('M11.5 13 V25', '#ffffff', 1.4);
+  // 세공된 보석: a cut stone in gold prongs on a dark base
+  G.cutgem = (a) => o(P('M3 24 L7 19 H25 L29 24 L25 29 H7 Z', '#3b3e45') + P('M6 13 L11 6 H21 L26 13 L16 25 Z', a) + P('M6 13 H26 L16 25 Z', dk(a, 0.15)) + P('M11 6 L13.5 13 H18.5 L21 6 Z', lt(a, 0.35)))
+    + H('M13.5 13 L16 25 M18.5 13 L16 25', dk(a, 0.35), 1) + H('M9.5 11 L11.5 8.5', '#ffffff', 1.3) + o(C(6.5, 18, 1.6, GOLD) + C(25.5, 18, 1.6, GOLD), 1);
+  // 모종: a seedling box with the leaf drawn on it - the leaf shape is the kind
+  const SPROUT = {
+    round: 'M14 25 C9 24 8 19 11 15 C14 17 15 21 14 25 Z M15 22 C15 16 18 13 22 13 C23 18 20 21 15 22 Z',
+    split: 'M15 25 V15 M15 18 L11 14 M15 18 L19 13 M15 22 L10 19 M15 22 L20 18',
+    double: 'M15 25 C11 23 10 19 12 16 C15 18 16 21 15 25 Z M15 20 C15 16 17 13 21 13 C21 17 19 19 15 20 Z M15 17 C13 14 14 11 16 9 C18 11 17 15 15 17 Z',
+    pointed: 'M11 26 C13 20 17 14 22 11 C21 17 17 22 11 26 Z',
+  };
+  G.seedling = (a, c = '#c99a63', shape = 'round') => o(P('M5 10 L14 5 L28 8 V25 L19 30 L5 26 Z', c) + P('M5 10 L14 5 L28 8 L19 12 Z', lt(c, 0.25)) + P('M19 12 L28 8 V25 L19 30 Z', dk(c, 0.12)))
+    + (shape === 'split' ? H(SPROUT.split, dk(a, 0.3), 1.5) : `<path d="${SPROUT[shape]}" fill="${lt(a, 0.2)}" stroke="${dk(a, 0.35)}" stroke-width="1.2" stroke-linejoin="round"/>`)
+    + D(22.5, 15.5, 1.1, K) + D(25.5, 14.2, 1.1, K);
+  // 도안: a hanging banner on a rod with an emblem - the colour says what it is for
+  G.pattern = (a, c = '#e8c04a') => S('M4 6 H28', '#8a7f74', 2.4) + o(C(4, 6, 1.8, '#6f7480') + C(28, 6, 1.8, '#6f7480'))
+    + o(P('M7 7 H25 V24 L16 29 L7 24 Z', a) + C(16, 16, 5.5, lt(a, 0.75)) + C(16, 16, 2.4, c)) + H('M9 10 H23', lt(a, 0.4), 1.2);
+  G.tomato = (a, c = LEAF) => o(P('M16 9 C24 8 29 13 28 20 C27 26 22 29 16 29 C10 29 5 26 4 20 C3 13 8 8 16 9 Z', a)
+    + P('M16 11 L12 7 L15 8.5 L16 5 L17 8.5 L20 7 Z', c)) + H('M8.5 16 C9 13.5 10.5 12 12.5 11.5', lt(a, 0.5), 1.6);
+  G.paprika = (a, c = '#4f8a5b') => S('M16 8 C16 5 17.5 3.5 19.5 3', c, 2.2) + o(P('M16 9 C21 7 27 10 27 16 C27 22 25 28 21 29 C19 29 18 27 16 27 C14 27 13 29 11 29 C7 28 5 22 5 16 C5 10 11 7 16 9 Z', a))
+    + H('M16 11 V25 M10 12 C9 17 9.5 22 11 26', dk(a, 0.2), 1.1) + H('M21 12 C22.5 14 23 16 23 18', lt(a, 0.5), 1.6);
+  G.berry = (a, c = LEAF) => o(P('M5 12 C9 8 23 8 27 12 C27 20 21 28 16 29 C11 28 5 20 5 12 Z', a)
+    + P('M16 11 L9 8 L12 6.5 L10 3.5 L14 5 L16 2 L18 5 L22 3.5 L20 6.5 L23 8 Z', c))
+    + D(11, 15, 0.9, '#f6e27a') + D(16, 15.5, 0.9, '#f6e27a') + D(21, 15, 0.9, '#f6e27a') + D(13.5, 20, 0.9, '#f6e27a') + D(18.5, 20, 0.9, '#f6e27a') + D(16, 24.5, 0.9, '#f6e27a');
+  G.lemon = (a) => o(P('M3 17 C4 15 5 14 6 13.5 C9 8 15 6.5 21 8 C24 9 26 10.5 27 12.5 C28 13 29 15 29 16.5 C28 17 27.5 18 27 19.5 C25 25 18 27 12 26 C8 25 6 22.5 5.5 20 C4.5 19.5 3.5 18.5 3 17 Z', a))
+    + H('M9 14 C11 11 14 10 17 10', lt(a, 0.6), 1.8) + D(20, 19, 0.8, dk(a, 0.2)) + D(14, 21, 0.8, dk(a, 0.2));
+  G.stalks = (a, c) => S('M10 29 L12 6', a, 2.6) + S('M16 29 V4', lt(a, 0.12), 2.6) + S('M22 29 L20 6', a, 2.6) + o(R(9, 19, 14, 3.5, '#c9a14a', 1))
+    + (c ? o(P('M12 6 C9 4 9 1.5 12 1 C13.5 2.5 13.5 4.5 12 6 Z M16 4 C14.5 3 14.8 1 16 0.5 C17.2 1 17.5 3 16 4 Z M20 6 C22.5 4 23 1.5 20 1 C18.5 2.5 18.5 4.5 20 6 Z', c), 1) : '');
+  G.sheet = (a, c) => o(P('M6 6 L24 4 L27 25 L9 28 Z', a)) + (c ? [[11, 10], [16, 9], [21, 8.5], [12, 15], [17, 14.5], [22, 14], [13, 20.5], [18, 20], [23, 19], [14, 25]].map(([x, y]) => D(x, y, 0.8, c)).join('')
+    : H('M10 11 L22 9.5 M10.8 15.5 L22.8 14 M11.6 20 L21 18.8', dk(a, 0.2), 1.1));
+  G.hexwax = (a) => o(P('M16 4 L27 10 V22 L16 28 L5 22 V10 Z', a) + P('M16 4 L27 10 L16 16 L5 10 Z', lt(a, 0.3))) + H('M9 12 L14 9', '#ffffff', 1.3);
+  G.flame = (a, c = '#f6e27a') => o(P('M16 2 C20 8 26 12 26 20 C26 25 22 29 16 29 C10 29 6 25 6 20 C6 15 9 12 11 8 C12 12 13 14 15 14 C14 10 14 6 16 2 Z', a)
+    + P('M16 15 C19 18 21 20 21 23 C21 26 19 27.5 16 27.5 C13 27.5 11 26 11 23 C11 20 13.5 18 16 15 Z', c));
+
   // ---- 음식 · food
   const steam = H('M11 8 C9.5 6 12.5 4.5 11 2 M16 8 C14.5 6 17.5 4.5 16 2 M21 8 C19.5 6 22.5 4.5 21 2', '#cfd6df', 1.4);
   const PLATE = '#eef1f4';
@@ -477,6 +531,10 @@
       + `<path d="M3 10 L16 16 L29 10" fill="none" stroke="${style}" stroke-width="3.6" stroke-linejoin="round"/>`;
     return `<g transform="translate(0 5) scale(.84)">${furniture}</g><g transform="translate(17 0) scale(.47)">${box}</g>`;
   }
+  // 재료 that are furniture parts: the furniture drawing alone, no deco box
+  G.basket = (a) => F.basket(a);
+  G.device = (a, c = '#f6e27a') => S('M22 9 L25 3', '#6f7c8c', 1.5) + o(C(25.5, 2.8, 1.6, c), 1) + o(R(4, 9, 24, 19, '#6f7c8c', 2.5) + R(7, 12, 11, 8, a, 1) + C(23, 15, 2.6, c) + C(23, 23, 2.2, lt(a, 0.2)))
+    + H('M8.5 18 L11 15 L13 17 L16.5 13.5', '#ffffff', 1.2) + H('M8 24 H18', lt(a, 0.5), 1.4);
 
   // ---------------------------------------------------------------- name rules
   const first = (rules, name) => rules.find(([re]) => re.test(name));
@@ -643,6 +701,64 @@
     [/^못$/, () => ['nail']],
   ];
 
+  // 재료 (12-15): one glyph per family, the kind gives the colour. The four 영혼석 and three 마력석 coming 12/17 · 12/21
+  // are named as Nexon's 12/14 notice writes them - fix the names here and in catalog.json if the game's differ.
+  const SOUL = { 야생: '#7fd06a', 삼림: '#3fae5a', 파동: '#4f9ce0', 공명: '#8fd0f0', 망령: '#9a7ae0', 원념: '#7a4fc4',
+    동토: '#d6eef8', 한파: '#5fc4d6', 복수: '#d6455a', 모독: '#b0406f' };
+  const MAGIC = { 허상: '#f0904a', 포식: '#5f9ce8', 심해: '#d670c4', 탐닉: '#e8c84a', 망집: '#8a6fd6', 복종: '#5fc49a' };
+  const MANA = { 협곡: '#3f8fe0', 변형: '#7a5fe0', 황야: '#f08a2a', 폐허: '#d8dce2', 생명: '#e0405a', 광산: '#e8b830' };
+  const DESIGN = { 무기: '#c9364a', 방어구: '#3f6fae', 장신구: '#e8a030', '펫 장비': '#e6dcc6' };
+  const SPICE = { 소금: '#f4f6f8', 설탕: '#fbf3e0', 후추: '#4a4540', 고춧가루: '#d6402f', '카레 가루': '#e0b030', '타닌 가루': '#c96a5a' };
+  const MAT = [
+    [/영혼석/, (n) => ['soulstone', pick(SOUL, n, '#8a8fb0')]],
+    [/마력석/, (n) => ['magicstone', pick(MAGIC, n, '#7a6f9a')]],
+    [/마나석/, (n) => ['manastone', pick(MANA, n, '#7fc4e8')]],
+    [/^세공된/, (n) => ['cutgem', pick(GEM, n, '#c9364a')]],
+    [/모종/, (n) => ['seedling', n.startsWith('둥근') ? '#6fbf5a' : n.startsWith('갈래') ? '#4f9a5a' : n.startsWith('겹') ? '#8fcf6a' : '#3f8f5a', '#c99a63',
+      n.startsWith('둥근') ? 'round' : n.startsWith('갈래') ? 'split' : n.startsWith('겹') ? 'double' : 'pointed']],
+    [/도안/, (n) => ['pattern', pick(DESIGN, n, '#c9364a'), n.includes('펫') ? '#7fb0e6' : n.startsWith('상급') ? '#cfd8e0' : GOLD]],
+    [/생가죽/, (n) => ['hide', { 생가죽: '#7a5236', '상급 생가죽': '#8a7a5a', '상급 생가죽+': '#4f6a3f', '특급 생가죽': '#d9c08a', '최상급 생가죽': '#8a8580', '최상급 생가죽+': '#4a4a4f' }[n] ?? '#8a7a5a']],
+    [/도구 부품/, (n) => ['partsbox', TOOL_TIER[n.split(' ')[0]] ?? '#9aa6b5']],
+    [/파편/, (n) => ['shard', n.includes('망각') ? '#9a4fe0' : n.includes('분노') ? '#d6455a' : '#6aa35a', GOLD]],
+    [/항마석 가루/, (n) => ['powder', n.startsWith('상급') ? '#cfc8b0' : '#e6e0cc']],
+    [/^소금$|^후추$|^설탕$|고춧가루/, (n) => ['shaker', SPICE[n], { 소금: '#7fa8e0', 설탕: '#f2a6c0' }[n]]],
+    [/카레 가루/, () => ['sack', '#c9a46a', '#8a5a35']],
+    [/타닌 가루/, () => ['powder', SPICE['타닌 가루']]],
+    [/커다란 고기/, () => ['rawmeat', '#b5303c']],
+    [/담백한 고기/, () => ['meat', '#e8b0a0']],
+    [/^고기$/, () => ['rawmeat', '#d6404a']],
+    [/당근/, () => ['root', '#f08a3a']],
+    [/^무$/, () => ['root', '#f4f2ea']],
+    [/생강/, () => ['potato', '#e0c08a']],
+    [/마늘/, () => ['onion', '#f1ece2']],
+    [/토마토/, () => ['tomato', '#e0402f']],
+    [/파프리카/, () => ['paprika', '#f2c232']],
+    [/딸기/, () => ['berry', '#e0404f']],
+    [/레몬/, () => ['lemon', '#f6dc4a']],
+    [/완두콩/, () => ['bean', '#7fbf4a']],
+    [/아스파라거스/, () => ['stalks', '#7fae4a', '#9bc45a']],
+    [/셀러리/, () => ['stalks', '#a8d07a']],
+    [/식용유/, () => ['bottle', '#e8c04a']],
+    [/성수/, () => ['bottle', '#9fd6f0', '#e8c04a']],
+    [/유화제/, () => ['bottle', '#e9eef3', '#cfd8e0']],
+    [/염색약 베이스/, () => ['bowl', '#8a5a35', '#e07fb0']],
+    [/독주머니/, () => ['sack', '#9a6ad6', '#5fae6a']],
+    [/밀랍/, () => ['hexwax', '#f2b632']],
+    [/초콜릿/, () => ['nugget', '#6b4a2f']],
+    [/사포/, () => ['sheet', '#5a5550', '#9a948c']],
+    [/종이/, () => ['sheet', '#f4f1e8']],
+    [/변화의 핵/, () => ['orb', '#b07ad6']],
+    [/연금술 부스러기/, () => ['nugget', '#3b3e45']],
+    [/정령의 흔적/, () => ['flame', '#5f8fe0', '#c9a6f0']],
+    [/울림판/, () => ['disc', '#c9a46a']],
+    [/변환계/, () => ['device', '#c9a14a']],
+    [/가속기/, () => ['crystal', '#7fd0f0']],
+    [/꺼지지 않는 불/, () => ['flame', '#f0603a']],
+    [/휘몰아치는 바람/, () => ['windorb', '#9fd6c8']],
+    [/마감재/, (n) => ['can', paint(n)]],
+    [/바구니/, () => ['basket', '#b5824f']],
+  ];
+
   // 도구: the five tiers by head colour
   const TOOLS = [[/곡괭이/, 'pickaxe'], [/채집망/, 'net'], [/낚싯대/, 'rod'], [/약초 괭이/, 'herbhoe'], [/낫/, 'sickle'], [/도끼/, 'woodaxe'], [/가위/, 'shears'], [/호미/, 'homi']];
   const TOOL_TIER = { 개량된: '#c98a5a', 견고한: '#6f7c8c', 섬세한: '#cfd8e2', 정교한: '#e8c04a' };
@@ -730,6 +846,7 @@
       case '채집': hit = first(GATHER, base.replace(/^황금 /, '')); break;
       case '음식': hit = first(FOOD, base); break;
       case '아이템': hit = first(ITEM, base); break;
+      case '재료': hit = first(MAT, base); break;
       case '도구': {
         const t = TOOLS.find(([re]) => re.test(base));
         return t && { g: t[1], a: TOOL_TIER[base.split(' ')[0]] ?? '#9aa6b5' };
@@ -758,16 +875,16 @@
       default: return null;
     }
     if (!hit) return null;
-    const [g, a, c] = hit[1](base);
+    const [g, a, c, s] = hit[1](base);
     const gold = type === '채집' && name.startsWith('황금 ');
-    return { g, a: gold ? GOLD : a, c: gold && c === undefined ? dk(GOLD, 0.25) : c };
+    return { g, a: gold ? GOLD : a, c: gold && c === undefined ? dk(GOLD, 0.25) : c, ...(s ? { s } : {}) };
   }
 
   // a finished <svg> string; size in CSS pixels
   function svg(name, type, size = 20) {
     const icon = iconOf(name, type);
     const draw = icon && G[icon.g];
-    const body = draw ? draw(icon.a ?? undefined, icon.c ?? undefined) : '';
+    const body = draw ? draw(icon.a ?? undefined, icon.c ?? undefined, icon.s) : '';
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true">${body}</svg>`;
   }
 

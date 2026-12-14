@@ -7,6 +7,9 @@ __pycache__/
 *.pyc
 *.log
 
+# client extraction scripts never go in the repo (user 12-07) - they and their output stay in a local-only folder
+/scripts/extract_*
+
 # build output (scripts/build_dist.py, scripts/build_exe.js); icon.ico is made from icon.png
 dist/
 out/

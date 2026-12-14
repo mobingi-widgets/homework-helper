@@ -14,7 +14,7 @@ const empty = document.querySelector('#empty');
 const hint = document.querySelector('#hint');
 const choose = document.querySelector('#choose');
 
-const TYPES = ['전체', '가공', '무기', '방어구', '장신구', '도구', '아이템', '음식', '데코', '채집'];
+const TYPES = ['전체', '가공', '무기', '방어구', '장신구', '도구', '아이템', '음식', '데코', '채집', '재료'];
 const METHOD = { c: '제작', a: '가공', g: '채집' };
 const key = (text) => text.normalize('NFKC').replace(/\s+/g, '').toLocaleLowerCase('ko-KR');
 let items = [];
@@ -37,7 +37,8 @@ function icon(row) {
   return icons.get(row[0]).cloneNode(true);
 }
 
-const inType = (row, t) => t === '전체' || (t === '가공' ? row[1].includes('a') : t === '채집' ? row[1].includes('g') : row[1].includes('c') && row[2] === t);
+// 재료 (12-15): recipe inputs that only drop (영혼석 · 마나석 · 세공된 보석 …) - no method tag
+const inType = (row, t) => t === '전체' || (t === '재료' ? row[2] === '재료' : t === '가공' ? row[1].includes('a') : t === '채집' ? row[1].includes('g') : row[1].includes('c') && row[2] === t);
 const off = (row) => mode === 'stockpile' && row[4] === 1;
 
 function stockHint() {
@@ -97,7 +98,7 @@ function render() {
     el.setAttribute('aria-selected', String(row[0] === selected));
     el.append(icon(row), Object.assign(document.createElement('span'), { className: 'n', textContent: row[0] }));
     if (off(row)) el.append(Object.assign(document.createElement('span'), { className: 'info', textContent: 'i' }));
-    el.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: [...row[1]].map((m) => METHOD[m]).join('·') }));
+    if (row[1]) el.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: [...row[1]].map((m) => METHOD[m]).join('·') }));
     if (row[3]) el.append(Object.assign(document.createElement('span'), { className: 'tag g', textContent: row[3] }));
     el.onmouseenter = () => highlight(index, false);
     el.onclick = () => highlight(index, false);
