@@ -1,6 +1,6 @@
 // 아이템 아이콘 (user 12-07, 12-15): every item the 비축형 picker lists gets a drawn glyph and every glyph is well-formed
-// SVG. 재료 (12-15): the recipe inputs that only drop (영혼석 · 마나석 · 세공된 보석 · 생가죽 …) and the 7 coming on
-// 12/17 · 12/21 are in the catalog as type 재료 - countable, in their own picker tab, one glyph per family.
+// SVG. 재료 (12-15): the recipe inputs that only drop (영혼석 · 마나석 · 세공된 보석 · 생가죽 …) are in the catalog as
+// type 재료 - countable, in their own picker tab, one glyph per family. Season 3 (12-17) is the game's own data.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -37,7 +37,7 @@ try {
 
   // 재료
   const mats = catalog.items.filter((r) => r[2] === '재료');
-  t.check('재료: the drop-only inputs are in (102 + 7 coming)', mats.length >= 109, String(mats.length));
+  t.check('재료: the drop-only inputs are in', mats.length >= 109, String(mats.length));
   t.check('...countable, no method', mats.every((r) => r[1] === '' && r[4] === 0));
   const inputs = new Set();
   for (const v of Object.values(catalog.alter)) for (const n of Object.keys(v[4])) inputs.add(n);
@@ -45,11 +45,14 @@ try {
   const names = new Set(catalog.items.map((r) => r[0]));
   const lacking = [...inputs].filter((n) => !names.has(n));
   t.check('...every recipe input is a catalog item now', lacking.length === 0, lacking.slice(0, 8).join(', '));
-  const coming = ['동토의 영혼석', '한파의 영혼석', '복수의 영혼석', '모독의 영혼석', '탐닉의 마력석', '망집의 마력석', '복종의 마력석'];
-  t.check('...the 7 coming 12/17 · 12/21, with the note to check their names', coming.every((n) => mats.some((r) => r[0] === n))
-    && JSON.stringify(catalog.upcoming?.names) === JSON.stringify(coming) && /표기/.test(catalog.upcoming?.note ?? ''));
+  const season3 = ['동토의 영혼석', '한파의 영혼석', '복수의 영혼석', '모독의 영혼석', '탐닉의 마력석', '망집의 마력석', '복종의 마력석'];
+  t.check('...season 3\'s 영혼석 and 마력석 with the game\'s grades, no "upcoming" note left', season3.every((n) => mats.some((r) => r[0] === n
+    && r[3] === (n.endsWith('영혼석') ? '고급' : '레어'))) && !('upcoming' in catalog));
+  t.check('...every row has a grade', mats.every((r) => catalog.grades.includes(r[3]) && r[3] !== ''), mats.filter((r) => !r[3]).map((r) => r[0]).join(', '));
+  t.check('equipment: the suffix is the grade (ZZ is not Z)', catalog.items.every((r) => !r[4] || !/(SS|S|ZZ|Z)$/.test(r[0]) || r[2] === '도구'
+    || r[3] === /(SS|S|ZZ|Z)$/.exec(r[0])[1]));
   const noIcon = mats.filter((r) => !drawn(r[0], '재료')).map((r) => r[0]);
-  t.check('...every 재료 has a glyph (the coming ones too)', noIcon.length === 0, noIcon.join(', '));
+  t.check('...every 재료 has a glyph', noIcon.length === 0, noIcon.join(', '));
 
   // one glyph per family, the kind only changes the colour
   const g = (n) => icons.iconOf(n, '재료');
@@ -63,6 +66,12 @@ try {
   const gems = ['세공된 가넷', '세공된 블루 스피넬SS', '세공된 지르콘Z', '세공된 페리도트ZZ'].map(g);
   t.check('세공된 보석: one glyph, the stone gives the colour', gems.every((i) => i.g === gems[0].g) && new Set(gems.map((i) => i.a)).size === 4);
   t.check('도안: one glyph for 지배의 도안 and 공명의 도안', g('상급 지배의 도안(무기)+').g === g('공명의 도안 (펫 장비)').g);
+
+  // item-icons.js is one file in three apps. Compared only when the other apps' folders lie beside this one.
+  const text = (file) => fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+  const differs = ['relentless-automation', 'altering-queue'].map((app) => path.join(SRC, '..', '..', app, 'src', 'item-icons.js'))
+    .filter((file) => fs.existsSync(file) && text(file) !== text(path.join(SRC, 'item-icons.js')));
+  t.check('item-icons.js is the same file as in the other apps', differs.length === 0, differs.join(', '));
 
   // the picker
   const picker = fs.readFileSync(path.join(SRC, 'item-picker.js'), 'utf8');
